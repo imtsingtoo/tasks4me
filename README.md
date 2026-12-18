@@ -17,16 +17,21 @@ for what you're actually doing today, and a detail pane on the right.
 Grab the latest `.dmg` from [**Releases**](../../releases) — `arm64` for Apple
 Silicon, `x64` for Intel — and drag **Tasks** into Applications.
 
-**First launch needs one extra step.** This app is not signed by Apple, so
-macOS will refuse to open it from a double-click. Instead:
+**First launch needs one extra step.** Builds are signed *ad hoc* — a real
+signature, but not one from Apple — so Gatekeeper asks before running it once:
 
 > **Right-click Tasks.app → Open → Open**
 
-Once only; after that it launches normally. If macOS claims the app is
-"damaged", that's the quarantine flag — clear it with:
+or open it normally and then allow it under **System Settings → Privacy &
+Security → Open Anyway**. Once only; after that it launches like anything else.
+
+If you ever see *"Tasks is damaged and can't be opened"*, that is a genuinely
+unsigned build, not a corrupt download — Apple Silicon refuses to execute any
+binary without at least an ad-hoc signature. Fix a local copy with:
 
 ```bash
 xattr -cr /Applications/Tasks.app
+codesign --force --deep --sign - /Applications/Tasks.app
 ```
 
 Signing costs $99/year for an Apple Developer ID. If you'd rather not trust an

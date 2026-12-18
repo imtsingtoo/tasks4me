@@ -63,11 +63,12 @@
           ]
         }
       ],
-      "identity": null,
+      "identity": "-",
       "darkModeSupport": true,
       "extendInfo": {
         "LSUIElement": false
-      }
+      },
+      "hardenedRuntime": false
     },
     "dmg": {
       "title": "${productName} ${version}",

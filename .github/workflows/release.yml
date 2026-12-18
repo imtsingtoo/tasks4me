@@ -60,11 +60,10 @@ jobs:
             Download the `.dmg` for your Mac — **arm64** for Apple Silicon (M1 and later),
             **x64** for Intel — and drag Tasks to Applications.
 
-            This build is not signed by Apple, so the first launch needs one extra step:
-            **right-click the app → Open → Open**. After that it opens normally.
+            The build is signed ad hoc, not by Apple, so macOS will warn you the first
+            time. Either:
 
-            If macOS says the app is damaged, clear the quarantine flag:
+            - **Right-click Tasks.app → Open → Open**, or
+            - open it once, then **System Settings → Privacy & Security → Open Anyway**
 
-            ```
-            xattr -cr /Applications/Tasks.app
-            ```
+            Once only. After that it launches normally.

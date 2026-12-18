@@ -75,6 +75,7 @@ async function fetchSnapshot() {
     lists: withTasks,
     myDay: store.myDayIds(),
     important: store.importantIds(),
+    myDayOrder: store.data.myDayOrder || [],
     fetchedAt: Date.now(),
   };
 }
@@ -205,7 +206,7 @@ function registerIpc() {
   ipcMain.handle('data:snapshot', async (_e, force) => {
     if (!auth?.signedIn) return { signedIn: false };
     if (!cache || force) await refresh({ push: false });
-    return { signedIn: true, ...(cache || { lists: [], myDay: [], important: [] }) };
+    return { signedIn: true, ...(cache || { lists: [], myDay: [], important: [], myDayOrder: [] }) };
   });
 
   ipcMain.handle('list:create', (_e, title) => write(() => client.createTaskList(title)));
@@ -279,6 +280,17 @@ function registerIpc() {
     store.setMyDay(taskId, on);
     if (cache) cache.myDay = store.myDayIds();
     return { myDay: store.myDayIds() };
+  });
+
+  // Real reordering: Google's move endpoint takes the task it should follow.
+  ipcMain.handle('task:reorder', (_e, listId, taskId, previousId) =>
+    write(() => client.moveTask(listId, taskId, { previous: previousId || undefined }))
+  );
+
+  ipcMain.handle('myday:reorder', (_e, ids) => {
+    store.setMyDayOrder(ids);
+    if (cache) cache.myDayOrder = store.data.myDayOrder;
+    return { ok: true };
   });
 
   ipcMain.handle('important:set', (_e, taskId, on) => {

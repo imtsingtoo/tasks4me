@@ -31,6 +31,8 @@ contextBridge.exposeInMainWorld('api', {
   // my day (local)
   moveToList: (fromList, taskId, toList) => invoke('task:moveToList', fromList, taskId, toList),
   indentTask: (listId, taskId, parentId) => invoke('task:indent', listId, taskId, parentId),
+  reorderTask: (listId, taskId, previousId) => invoke('task:reorder', listId, taskId, previousId),
+  reorderMyDay: (ids) => invoke('myday:reorder', ids),
 
   setMyDay: (taskId, on) => invoke('myday:set', taskId, on),
   setImportant: (taskId, on) => invoke('important:set', taskId, on),

@@ -69,6 +69,7 @@ Modelled on Microsoft To Do, built on what the Google Tasks API actually support
 | **Search** | ⌘F across titles and notes |
 | **Sort** | My order, due date, alphabetical, importance, recently added |
 | **Move between lists** | From the detail pane |
+| **Drag to reorder** | Set your own priority order; syncs to Google in a list view |
 | **Reminders** | A macOS notification for anything due today |
 | **Completed** | Hidden by default, ⌘⇧C to reveal |
 
@@ -166,7 +167,9 @@ reminders cannot sync.
 
 **Not possible through the API at all:** file attachments, sharing a list with someone,
 assigning a task to a person, list colours or themes, and grouping lists into folders.
-Drag-to-reorder is possible but isn't built yet.
+Drag-to-reorder works inside a
+list and syncs, since position *is* a real API field; in My Day the order is kept
+locally, because My Day isn't a Google concept at all.
 
 ## Development
 

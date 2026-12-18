@@ -29,7 +29,7 @@ const SMART = [
 ];
 
 const state = {
-  snap: { lists: [], myDay: [], important: [] },
+  snap: { lists: [], myDay: [], important: [], myDayOrder: [] },
   view: { kind: 'myday', listId: null },
   selId: null,
   query: '',
@@ -127,7 +127,14 @@ function sortTasks(rows) {
     alpha: (a, b) => (a.title || '').localeCompare(b.title || ''),
     important: (a, b) => Number(isImportant(b.id)) - Number(isImportant(a.id)) || byDue(a, b),
     created: (a, b) => String(b.updated || '').localeCompare(String(a.updated || '')),
-    manual: (a, b) => String(a.position || '').localeCompare(String(b.position || '')),
+    manual: (a, b) => {
+      if (state.view.kind === 'myday') {
+        const o = state.snap.myDayOrder;
+        const ai = o.indexOf(a.id), bi = o.indexOf(b.id);
+        if (ai !== -1 || bi !== -1) return (ai === -1 ? 1e6 : ai) - (bi === -1 ? 1e6 : bi);
+      }
+      return String(a.position || '').localeCompare(String(b.position || ''));
+    },
   }[state.sort] || (() => 0);
 
   return rows.sort((a, b) => {
@@ -210,9 +217,93 @@ function chip(text, cls) {
   return s;
 }
 
+/** Dragging only makes sense where an order is actually stored. */
+function canReorder() {
+  if (state.sort !== 'manual' || state.query) return false;
+  return state.view.kind === 'list' || state.view.kind === 'myday';
+}
+
+const drag = { id: null, overId: null, after: false };
+
+function onDragStart(e, t) {
+  drag.id = t.id;
+  e.dataTransfer.effectAllowed = 'move';
+  try {
+    e.dataTransfer.setData('text/plain', t.id);
+  } catch {
+    /* jsdom and some browsers are fussy */
+  }
+  e.currentTarget.classList.add('dragging');
+}
+
+function onDragOver(e, t) {
+  if (!drag.id || drag.id === t.id) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const box = e.currentTarget.getBoundingClientRect();
+  const after = box.height ? e.clientY > box.top + box.height / 2 : false;
+  if (drag.overId !== t.id || drag.after !== after) {
+    drag.overId = t.id;
+    drag.after = after;
+    paintDropLine();
+  }
+}
+
+function paintDropLine() {
+  for (const n of document.querySelectorAll('.task')) {
+    n.classList.toggle('drop-before', n.dataset.id === drag.overId && !drag.after);
+    n.classList.toggle('drop-after', n.dataset.id === drag.overId && drag.after);
+  }
+}
+
+function clearDrag() {
+  drag.id = null;
+  drag.overId = null;
+  for (const n of document.querySelectorAll('.task')) {
+    n.classList.remove('dragging', 'drop-before', 'drop-after');
+  }
+}
+
+async function onDrop(e, target) {
+  e.preventDefault();
+  const movedId = drag.id;
+  const after = drag.after;
+  clearDrag();
+  if (!movedId || movedId === target.id) return;
+
+  const rows = visibleTasks();
+  const order = rows.map((r) => r.id).filter((id) => id !== movedId);
+  let at = order.indexOf(target.id);
+  if (at === -1) return;
+  if (after) at += 1;
+  order.splice(at, 0, movedId);
+
+  if (state.view.kind === 'myday') {
+    await act(() => window.api.reorderMyDay(order), 'Could not save that order.');
+    return;
+  }
+  const idx = order.indexOf(movedId);
+  const previousId = idx > 0 ? order[idx - 1] : null;
+  const moved = findTask(movedId);
+  if (!moved) return;
+  await act(
+    () => window.api.reorderTask(moved.listId, movedId, previousId),
+    'Could not move that task.'
+  );
+}
+
 function taskRow(t) {
   const li = document.createElement('li');
   li.className = `task${isDone(t) ? ' done' : ''}${t.id === state.selId ? ' selected' : ''}`;
+  li.dataset.id = t.id;
+
+  if (canReorder() && !isDone(t)) {
+    li.draggable = true;
+    li.addEventListener('dragstart', (e) => onDragStart(e, t));
+    li.addEventListener('dragover', (e) => onDragOver(e, t));
+    li.addEventListener('drop', (e) => onDrop(e, t));
+    li.addEventListener('dragend', clearDrag);
+  }
 
   const check = document.createElement('button');
   check.type = 'button';
@@ -292,6 +383,7 @@ function renderTasks() {
     el.sub.textContent = open === 0 ? 'Nothing left' : `${open} task${open === 1 ? '' : 's'}`;
   }
   el.toggleCompleted.textContent = state.showCompleted ? 'Hide completed' : 'Show completed';
+  el.tasks.classList.toggle('reorderable', canReorder());
 
   const frag = document.createDocumentFragment();
   for (const g of group(rows)) {
@@ -406,7 +498,10 @@ function select(id) {
 async function reload(force = false) {
   const snap = await window.api.snapshot(force);
   if (!snap.signedIn) return showSignIn();
-  state.snap = { lists: snap.lists || [], myDay: snap.myDay || [], important: snap.important || [] };
+  state.snap = {
+    lists: snap.lists || [], myDay: snap.myDay || [],
+    important: snap.important || [], myDayOrder: snap.myDayOrder || [],
+  };
   if (state.view.kind === 'list' && !state.snap.lists.some((l) => l.id === state.view.listId)) {
     state.view = { kind: 'myday', listId: null };
   }
@@ -627,7 +722,10 @@ document.addEventListener('keydown', (e) => {
 });
 
 window.api.onSnapshot((snap) => {
-  state.snap = { lists: snap.lists || [], myDay: snap.myDay || [], important: snap.important || [] };
+  state.snap = {
+    lists: snap.lists || [], myDay: snap.myDay || [],
+    important: snap.important || [], myDayOrder: snap.myDayOrder || [],
+  };
   el.sync.textContent = `Synced ${new Date(snap.fetchedAt).toLocaleTimeString(undefined, {
     hour: 'numeric', minute: '2-digit' })}`;
   render();

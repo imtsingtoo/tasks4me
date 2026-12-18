@@ -61,6 +61,8 @@ async function boot(initial) {
       labels: recurrence.LABELS,
     },
     moveToList: record('moveToList'),
+    reorderTask: record('reorderTask'),
+    reorderMyDay: record('reorderMyDay'),
     indentTask: record('indentTask'),
     authStatus: async () => ({ signedIn: snap.signedIn }),
     signIn: record('signIn'),
@@ -426,4 +428,152 @@ test('adding a step creates a task and indents it', async () => {
   await new Promise((r) => setTimeout(r, 30));
   assert.ok(calls.some((c) => c.name === 'createTask' && c.args[1].title === 'first step'));
   assert.ok(calls.some((c) => c.name === 'indentTask'));
+});
+
+/* --------------------------------------------------- drag to set order -- */
+
+/** Simulate a drag of one row onto another. `after` drops below the target. */
+function dragRow(win, fromIdx, toIdx, after = false) {
+  const rows = $$(win, '.task');
+  const from = rows[fromIdx];
+  const to = rows[toIdx];
+  const dt = { effectAllowed: '', dropEffect: '', setData() {}, getData: () => from.dataset.id };
+
+  const fire = (node, type, extra = {}) => {
+    const e = new win.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { dataTransfer: dt }, extra);
+    node.dispatchEvent(e);
+    return e;
+  };
+
+  // give the target a real box so "drop below" can be detected
+  to.getBoundingClientRect = () => ({ top: 100, height: 40, bottom: 140, left: 0, right: 0, width: 0 });
+
+  fire(from, 'dragstart');
+  fire(to, 'dragover', { clientY: after ? 135 : 105 });
+  fire(to, 'drop');
+}
+
+test('rows are draggable in a list when sorted manually', async () => {
+  const { win } = await boot();
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click')); // cook
+  assert.equal($(win, '.task').draggable, true);
+  assert.ok($(win, '#tasks').className.includes('reorderable'));
+});
+
+test('dragging is off when a sort is imposed', async () => {
+  const { win } = await boot();
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  const sort = $(win, '#sort');
+  sort.value = 'due';
+  sort.dispatchEvent(new win.Event('change'));
+  assert.notEqual($(win, '.task').draggable, true);
+  assert.equal($(win, '#tasks').className.includes('reorderable'), false);
+});
+
+test('dragging is off in views that span lists', async () => {
+  const { win } = await boot();
+  $$(win, '#smart .nav-item')[3].dispatchEvent(new win.Event('click')); // All Tasks
+  assert.equal($(win, '#tasks').className.includes('reorderable'), false);
+});
+
+test('dropping below a task moves it after that task in Google', async () => {
+  const { win, calls } = await boot(
+    snapshot({
+      lists: [
+        {
+          id: 'L1', title: 'cook',
+          tasks: [
+            { id: 'a', title: 'first', status: 'needsAction', position: '001' },
+            { id: 'b', title: 'second', status: 'needsAction', position: '002' },
+            { id: 'c', title: 'third', status: 'needsAction', position: '003' },
+          ],
+        },
+      ],
+    })
+  );
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  assert.deepEqual(titles(win), ['first', 'second', 'third']);
+
+  dragRow(win, 0, 2, true); // drag "first" below "third"
+  await new Promise((r) => setTimeout(r, 20));
+
+  const call = calls.find((c) => c.name === 'reorderTask');
+  assert.ok(call, 'expected a reorder call');
+  assert.deepEqual(call.args, ['L1', 'a', 'c'], 'moves task a to sit after task c');
+});
+
+test('dropping above a task puts it first', async () => {
+  const { win, calls } = await boot(
+    snapshot({
+      lists: [
+        {
+          id: 'L1', title: 'cook',
+          tasks: [
+            { id: 'a', title: 'first', status: 'needsAction', position: '001' },
+            { id: 'b', title: 'second', status: 'needsAction', position: '002' },
+          ],
+        },
+      ],
+    })
+  );
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  dragRow(win, 1, 0, false); // drag "second" above "first"
+  await new Promise((r) => setTimeout(r, 20));
+
+  const call = calls.find((c) => c.name === 'reorderTask');
+  assert.deepEqual(call.args, ['L1', 'b', null], 'null previous means top of the list');
+});
+
+test('My Day keeps its own order locally', async () => {
+  const { win, calls } = await boot(
+    snapshot({
+      myDay: ['a', 'b'],
+      lists: [
+        {
+          id: 'L1', title: 'cook',
+          tasks: [
+            { id: 'a', title: 'first', status: 'needsAction', position: '001' },
+            { id: 'b', title: 'second', status: 'needsAction', position: '002' },
+          ],
+        },
+      ],
+    })
+  );
+  assert.deepEqual(titles(win), ['first', 'second']);
+  dragRow(win, 0, 1, true);
+  await new Promise((r) => setTimeout(r, 20));
+
+  const call = calls.find((c) => c.name === 'reorderMyDay');
+  assert.ok(call, 'My Day order is stored locally, not pushed to Google');
+  assert.deepEqual(call.args[0], ['b', 'a']);
+  assert.equal(calls.some((c) => c.name === 'reorderTask'), false);
+});
+
+test('a saved My Day order is honoured on render', async () => {
+  const { win } = await boot({
+    ...snapshot({
+      myDay: ['a', 'b'],
+      lists: [
+        {
+          id: 'L1', title: 'cook',
+          tasks: [
+            { id: 'a', title: 'first', status: 'needsAction', position: '001' },
+            { id: 'b', title: 'second', status: 'needsAction', position: '002' },
+          ],
+        },
+      ],
+    }),
+    myDayOrder: ['b', 'a'],
+  });
+  assert.deepEqual(titles(win), ['second', 'first']);
+});
+
+test('completed tasks cannot be dragged', async () => {
+  const { win } = await boot();
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  $(win, '#toggle-completed').dispatchEvent(new win.Event('click'));
+  const done = $$(win, '.task.done')[0];
+  assert.ok(done, 'expected a completed row');
+  assert.notEqual(done.draggable, true);
 });

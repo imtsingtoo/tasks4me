@@ -10,7 +10,7 @@ const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local
 class Store {
   constructor(file) {
     this.file = file;
-    this.data = { myDay: {}, important: {}, lastList: null, sortBy: 'manual' };
+    this.data = { myDay: {}, important: {}, myDayOrder: [], lastList: null, sortBy: 'manual' };
     this.load();
   }
 
@@ -55,6 +55,12 @@ class Store {
     for (const [id, when] of Object.entries(this.data.myDay)) {
       if (when < keep) delete this.data.myDay[id];
     }
+  }
+
+  /** The order the person dragged My Day into. Ids not listed sort last. */
+  setMyDayOrder(ids) {
+    this.data.myDayOrder = Array.isArray(ids) ? ids.slice(0, 500) : [];
+    this.save();
   }
 
   /** "Important" (the star). Local only: the Tasks API exposes no starred field. */

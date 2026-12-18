@@ -1,7 +1,7 @@
 {
   "name": "tasks4me",
   "productName": "Tasks",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A native-feeling macOS desktop client for Google Tasks, with a list sidebar and a My Day view.",
   "license": "MIT",
   "main": "src/main.js",

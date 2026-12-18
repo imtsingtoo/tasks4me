@@ -1,10 +1,13 @@
 'use strict';
 const path = require('path');
-const { app, BrowserWindow, ipcMain, shell, Menu, dialog, nativeTheme } = require('electron');
+const {
+  app, BrowserWindow, ipcMain, shell, Menu, dialog, nativeTheme, Notification,
+} = require('electron');
 
 const { Auth } = require('./google/auth');
 const { TasksClient } = require('./google/tasks');
 const { Store } = require('./store');
+const { parseRule, nextDueFrom } = require('./recurrence');
 
 const REPO_ROOT = path.join(__dirname, '..');
 const POLL_MS = 60_000;
@@ -74,10 +77,82 @@ async function fetchSnapshot() {
   };
 }
 
+const todayStr = () => new Date().toLocaleDateString('en-CA');
+
+/**
+ * Keep recurring series alive. The Tasks API has no recurrence field, so the
+ * rule lives in the notes and we materialise the next occurrence once every
+ * instance of a series is complete. Idempotent: it never creates a duplicate
+ * of a date that already exists.
+ */
+async function reconcileRecurring(snap) {
+  const today = todayStr();
+  let made = 0;
+
+  for (const list of snap.lists) {
+    const series = new Map();
+    for (const t of list.tasks) {
+      const rule = parseRule(t.notes);
+      if (!rule || t.parent) continue;
+      const key = `${rule}::${t.title}`;
+      if (!series.has(key)) series.set(key, { rule, items: [] });
+      series.get(key).items.push(t);
+    }
+
+    for (const { rule, items } of series.values()) {
+      if (items.some((t) => t.status !== 'completed')) continue; // still open
+
+      const stamp = (t) => (t.due || t.completed || t.updated || '').slice(0, 10);
+      const last = items.reduce((a, b) => (stamp(a) >= stamp(b) ? a : b));
+      const from = stamp(last);
+      if (!from) continue;
+
+      const due = nextDueFrom(from, rule, today);
+      if (!due) continue;
+      if (items.some((t) => (t.due || '').slice(0, 10) === due)) continue; // already there
+
+      await client.createTask(list.id, {
+        title: last.title,
+        notes: last.notes,
+        due: `${due}T00:00:00.000Z`,
+      });
+      made++;
+      if (made >= 25) break; // safety valve
+    }
+  }
+  return made;
+}
+
+/** Notify once per task per day for things due today. */
+function notifyDueToday(snap) {
+  if (!Notification.isSupported()) return;
+  const today = todayStr();
+  const seen = store.data.notified || {};
+  let changed = false;
+
+  for (const list of snap.lists) {
+    for (const t of list.tasks) {
+      if (t.status === 'completed' || t.parent) continue;
+      if ((t.due || '').slice(0, 10) !== today) continue;
+      if (seen[t.id] === today) continue;
+      seen[t.id] = today;
+      changed = true;
+      new Notification({ title: t.title || 'Task due today', body: list.title, silent: false }).show();
+    }
+  }
+  if (changed) {
+    for (const [id, when] of Object.entries(seen)) if (when !== today) delete seen[id];
+    store.set('notified', seen);
+  }
+}
+
 async function refresh({ push = true } = {}) {
   if (!auth?.signedIn) return null;
   try {
     cache = await fetchSnapshot();
+    const made = await reconcileRecurring(cache);
+    if (made) cache = await fetchSnapshot();
+    if (store.data.remindersOn !== false) notifyDueToday(cache);
     if (push) win?.webContents.send('data:snapshot', cache);
     return cache;
   } catch (err) {
@@ -168,6 +243,36 @@ function registerIpc() {
     write(() => client.clearCompleted(listId))
   );
 
+  // Google has no cross-list move, so copy then delete.
+  ipcMain.handle('task:moveToList', async (_e, fromList, taskId, toList) => {
+    const t = cache?.lists.find((l) => l.id === fromList)?.tasks.find((x) => x.id === taskId);
+    if (!t) return { ok: false, error: 'That task is no longer here.' };
+    const kids = (cache?.lists.find((l) => l.id === fromList)?.tasks || []).filter(
+      (x) => x.parent === taskId
+    );
+    await write(async () => {
+      const made = await client.createTask(toList, {
+        title: t.title,
+        notes: t.notes,
+        due: t.due || null,
+        status: t.status,
+      });
+      for (const k of kids) {
+        await client.createTask(toList, { title: k.title, notes: k.notes, status: k.status }, { parent: made.id });
+      }
+      await client.deleteTask(fromList, taskId);
+      if (store.isImportant(taskId)) store.setImportant(made.id, true);
+      if (store.inMyDay(taskId)) store.setMyDay(made.id, true);
+      store.setImportant(taskId, false);
+      store.setMyDay(taskId, false);
+    });
+    return { ok: true };
+  });
+
+  ipcMain.handle('task:indent', (_e, listId, taskId, parentId) =>
+    write(() => client.moveTask(listId, taskId, { parent: parentId || undefined }))
+  );
+
   ipcMain.handle('myday:set', (_e, taskId, on) => {
     store.setMyDay(taskId, on);
     if (cache) cache.myDay = store.myDayIds();
@@ -219,9 +324,11 @@ function buildMenu() {
       label: 'View',
       submenu: [
         { label: 'My Day', accelerator: 'CmdOrCtrl+1', click: send('view:myday') },
-        { label: 'All Tasks', accelerator: 'CmdOrCtrl+2', click: send('view:all') },
-        { label: 'Important', accelerator: 'CmdOrCtrl+3', click: send('view:starred') },
+        { label: 'Important', accelerator: 'CmdOrCtrl+2', click: send('view:starred') },
+        { label: 'Planned', accelerator: 'CmdOrCtrl+3', click: send('view:planned') },
+        { label: 'All Tasks', accelerator: 'CmdOrCtrl+4', click: send('view:all') },
         { type: 'separator' },
+        { label: 'Find', accelerator: 'CmdOrCtrl+F', click: send('search') },
         { label: 'Show Completed', accelerator: 'CmdOrCtrl+Shift+C', click: send('toggleCompleted') },
         { type: 'separator' },
         { role: 'togglefullscreen' },

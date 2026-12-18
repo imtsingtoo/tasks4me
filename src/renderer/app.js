@@ -2,29 +2,38 @@
 /* Tasks — renderer. No framework; all user text is set with textContent. */
 
 const $ = (id) => document.getElementById(id);
+const rec = () => window.api.rec;
 
 const el = {
   signin: $('signin'), signinBtn: $('signin-btn'), signinError: $('signin-error'),
-  app: $('app'), smart: $('smart'), lists: $('lists'), addList: $('add-list'), sync: $('sync'),
-  title: $('view-title'), sub: $('view-sub'), toggleCompleted: $('toggle-completed'),
+  app: $('app'), search: $('search'), smart: $('smart'), lists: $('lists'),
+  addList: $('add-list'), sync: $('sync'),
+  title: $('view-title'), sub: $('view-sub'), sort: $('sort'),
+  renameList: $('rename-list'), deleteList: $('delete-list'),
+  toggleCompleted: $('toggle-completed'),
   addForm: $('add-form'), addInput: $('add-input'), addSelect: $('add-list-select'),
   tasks: $('tasks'), empty: $('empty'),
   detail: $('detail'), dCheck: $('d-check'), dTitle: $('d-title'), dStar: $('d-star'),
+  dSteps: $('d-steps'), dStepForm: $('d-step-form'), dStepInput: $('d-step-input'),
   dMyDay: $('d-myday'), dMyDayLabel: $('d-myday-label'), dDue: $('d-due'),
+  dRepeat: $('d-repeat'), dList: $('d-list'),
   dNotes: $('d-notes'), dMeta: $('d-meta'), dDelete: $('d-delete'),
   toast: $('toast'),
 };
 
 const SMART = [
   { key: 'myday', icon: '☀', label: 'My Day' },
-  { key: 'all', icon: '≡', label: 'All Tasks' },
   { key: 'important', icon: '★', label: 'Important' },
+  { key: 'planned', icon: '▦', label: 'Planned' },
+  { key: 'all', icon: '≡', label: 'All Tasks' },
 ];
 
 const state = {
   snap: { lists: [], myDay: [], important: [] },
   view: { kind: 'myday', listId: null },
   selId: null,
+  query: '',
+  sort: 'manual',
   showCompleted: false,
   busy: false,
 };
@@ -32,24 +41,15 @@ const state = {
 /* ------------------------------------------------------------- helpers -- */
 
 const todayStr = () => new Date().toLocaleDateString('en-CA');
-
-function addDays(n) {
+const addDays = (n) => {
   const d = new Date();
   d.setDate(d.getDate() + n);
   return d.toLocaleDateString('en-CA');
-}
-
-/** Google returns `due` as RFC3339; only the date half is meaningful. */
+};
 const dueDate = (t) => (t.due ? String(t.due).slice(0, 10) : null);
-
-function dueLabel(date) {
-  if (!date) return null;
-  const t = todayStr();
-  if (date === t) return { text: 'Today', cls: 'today' };
-  if (date === addDays(1)) return { text: 'Tomorrow', cls: '' };
-  if (date < t) return { text: `Overdue · ${pretty(date)}`, cls: 'overdue' };
-  return { text: pretty(date), cls: '' };
-}
+const isDone = (t) => t.status === 'completed';
+const inMyDay = (id) => state.snap.myDay.includes(id);
+const isImportant = (id) => state.snap.important.includes(id);
 
 function pretty(date) {
   const [y, m, d] = date.split('-').map(Number);
@@ -58,6 +58,15 @@ function pretty(date) {
   return dt.toLocaleDateString(undefined, {
     month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }),
   });
+}
+
+function dueLabel(date) {
+  if (!date) return null;
+  const t = todayStr();
+  if (date === t) return { text: 'Today', cls: 'today' };
+  if (date === addDays(1)) return { text: 'Tomorrow', cls: '' };
+  if (date < t) return { text: `Overdue · ${pretty(date)}`, cls: 'overdue' };
+  return { text: pretty(date), cls: '' };
 }
 
 let toastTimer;
@@ -73,105 +82,116 @@ const allTasks = () =>
   state.snap.lists.flatMap((l) => l.tasks.map((t) => ({ ...t, listId: l.id, listTitle: l.title })));
 
 const findTask = (id) => allTasks().find((t) => t.id === id) || null;
-const isDone = (t) => t.status === 'completed';
-const inMyDay = (id) => state.snap.myDay.includes(id);
-const isImportant = (id) => state.snap.important.includes(id);
+const childrenOf = (id) => allTasks().filter((t) => t.parent === id);
 
-function currentTasks() {
+/* --------------------------------------------------------- task source -- */
+
+function scopeTasks() {
   const { kind, listId } = state.view;
-  let rows;
   if (kind === 'list') {
     const list = state.snap.lists.find((l) => l.id === listId);
-    rows = (list ? list.tasks : []).map((t) => ({ ...t, listId, listTitle: list?.title }));
-  } else if (kind === 'myday') {
-    rows = allTasks().filter((t) => inMyDay(t.id));
-  } else if (kind === 'important') {
-    rows = allTasks().filter((t) => isImportant(t.id));
-  } else {
-    rows = allTasks();
+    return (list ? list.tasks : []).map((t) => ({ ...t, listId, listTitle: list?.title }));
   }
+  const all = allTasks();
+  if (kind === 'myday') return all.filter((t) => inMyDay(t.id));
+  if (kind === 'important') return all.filter((t) => isImportant(t.id));
+  if (kind === 'planned') return all.filter((t) => dueDate(t));
+  return all;
+}
 
+function visibleTasks() {
+  let rows = scopeTasks().filter((t) => !t.parent); // steps live in the detail pane
+
+  if (state.query) {
+    const q = state.query.toLowerCase();
+    rows = rows.filter(
+      (t) =>
+        (t.title || '').toLowerCase().includes(q) ||
+        (rec().stripRule(t.notes) || '').toLowerCase().includes(q)
+    );
+  }
   if (!state.showCompleted) rows = rows.filter((t) => !isDone(t));
+  return sortTasks(rows);
+}
+
+function sortTasks(rows) {
+  const byDue = (a, b) => {
+    const ad = dueDate(a), bd = dueDate(b);
+    if (ad && bd) return ad < bd ? -1 : ad > bd ? 1 : 0;
+    if (ad) return -1;
+    if (bd) return 1;
+    return 0;
+  };
+  const cmp = {
+    due: byDue,
+    alpha: (a, b) => (a.title || '').localeCompare(b.title || ''),
+    important: (a, b) => Number(isImportant(b.id)) - Number(isImportant(a.id)) || byDue(a, b),
+    created: (a, b) => String(b.updated || '').localeCompare(String(a.updated || '')),
+    manual: (a, b) => String(a.position || '').localeCompare(String(b.position || '')),
+  }[state.sort] || (() => 0);
 
   return rows.sort((a, b) => {
     if (isDone(a) !== isDone(b)) return isDone(a) ? 1 : -1;
-    const ad = dueDate(a), bd = dueDate(b);
-    if (ad && bd && ad !== bd) return ad < bd ? -1 : 1;
-    if (ad && !bd) return -1;
-    if (bd && !ad) return 1;
-    const ap = a.position || '', bp = b.position || '';
-    if (ap !== bp) return ap < bp ? -1 : 1;
-    return (a.title || '').localeCompare(b.title || '');
+    return cmp(a, b) || byDue(a, b) || (a.title || '').localeCompare(b.title || '');
   });
 }
 
-function openCount(tasks) {
-  return tasks.filter((t) => !isDone(t)).length;
-}
+const openCount = (tasks) => tasks.filter((t) => !isDone(t) && !t.parent).length;
 
 /* -------------------------------------------------------------- render -- */
 
-function navItem({ icon, label, count, active, onClick, onContext }) {
+function navItem({ icon, label, count, active, onClick }) {
   const b = document.createElement('button');
   b.className = `nav-item${active ? ' active' : ''}`;
   b.type = 'button';
-
-  const i = document.createElement('span');
-  i.className = 'ico';
-  i.textContent = icon;
-
-  const l = document.createElement('span');
-  l.className = 'label';
-  l.textContent = label;
-
+  const i = document.createElement('span'); i.className = 'ico'; i.textContent = icon;
+  const l = document.createElement('span'); l.className = 'label'; l.textContent = label;
   b.append(i, l);
   if (count) {
-    const c = document.createElement('span');
-    c.className = 'count';
-    c.textContent = String(count);
+    const c = document.createElement('span'); c.className = 'count'; c.textContent = String(count);
     b.append(c);
   }
   b.addEventListener('click', onClick);
-  if (onContext) b.addEventListener('contextmenu', onContext);
   return b;
 }
 
 function renderSidebar() {
+  const all = allTasks();
+  const counts = {
+    myday: openCount(all.filter((t) => inMyDay(t.id))),
+    important: openCount(all.filter((t) => isImportant(t.id))),
+    planned: openCount(all.filter((t) => dueDate(t))),
+    all: openCount(all),
+  };
   el.smart.replaceChildren(
-    ...SMART.map((s) => {
-      const saved = state.view;
-      let count = 0;
-      if (s.key === 'myday') count = openCount(allTasks().filter((t) => inMyDay(t.id)));
-      else if (s.key === 'important') count = openCount(allTasks().filter((t) => isImportant(t.id)));
-      else count = openCount(allTasks());
-      return navItem({
-        icon: s.icon,
-        label: s.label,
-        count,
-        active: saved.kind === s.key,
+    ...SMART.map((s) =>
+      navItem({
+        icon: s.icon, label: s.label, count: counts[s.key],
+        active: state.view.kind === s.key,
         onClick: () => setView({ kind: s.key, listId: null }),
-      });
-    })
+      })
+    )
   );
 
   el.lists.replaceChildren(
     ...state.snap.lists.map((l) =>
       navItem({
-        icon: '▤',
-        label: l.title,
-        count: openCount(l.tasks),
+        icon: '▤', label: l.title, count: openCount(l.tasks),
         active: state.view.kind === 'list' && state.view.listId === l.id,
         onClick: () => setView({ kind: 'list', listId: l.id }),
-        onContext: (e) => {
-          e.preventDefault();
-          listActions(l);
-        },
       })
     )
   );
 
-  const sel = el.addSelect;
-  const keep = sel.value;
+  fillListSelect(el.addSelect, state.view.kind === 'list' ? state.view.listId : el.addSelect.value);
+  el.addSelect.hidden = state.view.kind === 'list' || state.snap.lists.length < 2;
+
+  const onList = state.view.kind === 'list';
+  el.renameList.hidden = !onList;
+  el.deleteList.hidden = !onList;
+}
+
+function fillListSelect(sel, preferred) {
   sel.replaceChildren(
     ...state.snap.lists.map((l) => {
       const o = document.createElement('option');
@@ -180,25 +200,25 @@ function renderSidebar() {
       return o;
     })
   );
-  const preferred =
-    state.view.kind === 'list' ? state.view.listId : keep || state.snap.lists[0]?.id;
-  if (preferred) sel.value = preferred;
-  sel.hidden = state.view.kind === 'list' || state.snap.lists.length < 2;
+  if (preferred && state.snap.lists.some((l) => l.id === preferred)) sel.value = preferred;
+}
+
+function chip(text, cls) {
+  const s = document.createElement('span');
+  s.className = `chip ${cls || ''}`.trim();
+  s.textContent = text;
+  return s;
 }
 
 function taskRow(t) {
   const li = document.createElement('li');
   li.className = `task${isDone(t) ? ' done' : ''}${t.id === state.selId ? ' selected' : ''}`;
-  li.dataset.id = t.id;
 
   const check = document.createElement('button');
   check.type = 'button';
   check.className = `check${isDone(t) ? ' done' : ''}`;
   check.setAttribute('aria-label', isDone(t) ? 'Mark not complete' : 'Mark complete');
-  check.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleComplete(t);
-  });
+  check.addEventListener('click', (e) => { e.stopPropagation(); toggleComplete(t); });
 
   const main = document.createElement('div');
   main.className = 'task-main';
@@ -207,24 +227,22 @@ function taskRow(t) {
   title.textContent = t.title || 'Untitled task';
   main.append(title);
 
-  const chips = [];
-  const d = dueLabel(dueDate(t));
-  if (d) chips.push({ text: `▦ ${d.text}`, cls: d.cls });
-  if (state.view.kind !== 'list' && t.listTitle) chips.push({ text: t.listTitle, cls: '' });
-  if (inMyDay(t.id) && state.view.kind !== 'myday') chips.push({ text: '☀ My Day', cls: '' });
-  if (t.notes) chips.push({ text: '▤ Notes', cls: '' });
+  const meta = document.createElement('div');
+  meta.className = 'task-meta';
+  if (state.view.kind !== 'list' && t.listTitle) meta.append(chip(t.listTitle));
 
-  if (chips.length) {
-    const meta = document.createElement('div');
-    meta.className = 'task-meta';
-    for (const c of chips) {
-      const s = document.createElement('span');
-      s.className = `chip ${c.cls}`.trim();
-      s.textContent = c.text;
-      meta.append(s);
-    }
-    main.append(meta);
-  }
+  const steps = childrenOf(t.id);
+  if (steps.length) meta.append(chip(`${steps.filter(isDone).length} of ${steps.length}`));
+
+  const d = dueLabel(dueDate(t));
+  if (d) meta.append(chip(`▦ ${d.text}`, d.cls));
+
+  const rule = rec().parseRule(t.notes);
+  if (rule) meta.append(chip(`↻ ${rec().labels[rule] || rule}`));
+
+  if (inMyDay(t.id) && state.view.kind !== 'myday') meta.append(chip('☀ My Day'));
+  if (rec().stripRule(t.notes)) meta.append(chip('▤ Note'));
+  if (meta.childElementCount) main.append(meta);
 
   const right = document.createElement('div');
   right.className = 'task-right';
@@ -233,10 +251,7 @@ function taskRow(t) {
   star.className = `icon-btn star${isImportant(t.id) ? ' on' : ''}`;
   star.textContent = '★';
   star.setAttribute('aria-label', isImportant(t.id) ? 'Remove importance' : 'Mark important');
-  star.addEventListener('click', (e) => {
-    e.stopPropagation();
-    setImportant(t.id, !isImportant(t.id));
-  });
+  star.addEventListener('click', (e) => { e.stopPropagation(); setImportant(t.id, !isImportant(t.id)); });
   right.append(star);
 
   li.append(check, main, right);
@@ -244,39 +259,92 @@ function taskRow(t) {
   return li;
 }
 
+function group(rows) {
+  if (state.view.kind !== 'planned') return [{ label: null, rows }];
+  const t = todayStr(), tm = addDays(1), wk = addDays(7);
+  const buckets = [
+    { label: 'Overdue', test: (d) => d < t },
+    { label: 'Today', test: (d) => d === t },
+    { label: 'Tomorrow', test: (d) => d === tm },
+    { label: 'This week', test: (d) => d > tm && d <= wk },
+    { label: 'Later', test: (d) => d > wk },
+  ];
+  return buckets
+    .map((b) => ({ label: b.label, rows: rows.filter((r) => b.test(dueDate(r))) }))
+    .filter((g) => g.rows.length);
+}
+
 function renderTasks() {
-  const rows = currentTasks();
+  const rows = visibleTasks();
   const label =
     state.view.kind === 'list'
       ? state.snap.lists.find((l) => l.id === state.view.listId)?.title || 'List'
       : SMART.find((s) => s.key === state.view.kind)?.label || 'Tasks';
+  el.title.textContent = state.query ? `Search · ${label}` : label;
 
-  el.title.textContent = label;
-
-  const open = openCount(rows);
-  if (state.view.kind === 'myday') {
-    const d = new Date().toLocaleDateString(undefined, {
-      weekday: 'long', month: 'long', day: 'numeric',
-    });
+  const open = rows.filter((t) => !isDone(t)).length;
+  if (state.query) {
+    el.sub.textContent = `${rows.length} match${rows.length === 1 ? '' : 'es'} for “${state.query}”`;
+  } else if (state.view.kind === 'myday') {
+    const d = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
     el.sub.textContent = open ? `${d} · ${open} to do` : d;
   } else {
     el.sub.textContent = open === 0 ? 'Nothing left' : `${open} task${open === 1 ? '' : 's'}`;
   }
-
   el.toggleCompleted.textContent = state.showCompleted ? 'Hide completed' : 'Show completed';
-  el.tasks.replaceChildren(...rows.map(taskRow));
 
-  if (rows.length) {
-    el.empty.hidden = true;
-  } else {
-    el.empty.hidden = false;
-    el.empty.textContent =
-      state.view.kind === 'myday'
-        ? 'Nothing planned for today. Star a task’s sun icon, or add one above to get going.'
+  const frag = document.createDocumentFragment();
+  for (const g of group(rows)) {
+    if (g.label) {
+      const h = document.createElement('h3');
+      h.className = 'group-head';
+      h.textContent = g.label;
+      frag.append(h);
+    }
+    const ul = document.createElement('ul');
+    ul.className = 'tasks';
+    ul.append(...g.rows.map(taskRow));
+    frag.append(ul);
+  }
+  el.tasks.replaceChildren(frag);
+
+  el.empty.hidden = rows.length > 0;
+  if (!rows.length) {
+    el.empty.textContent = state.query
+      ? 'Nothing matches that search.'
+      : state.view.kind === 'myday'
+        ? 'Nothing planned for today. Add a task above, or use the sun icon on any task.'
         : state.view.kind === 'important'
           ? 'No important tasks. Tap a star to mark one.'
-          : 'No tasks here yet.';
+          : state.view.kind === 'planned'
+            ? 'Nothing has a due date yet.'
+            : 'No tasks here yet.';
   }
+}
+
+function stepRow(s, parent) {
+  const li = document.createElement('li');
+  li.className = `step${isDone(s) ? ' done' : ''}`;
+  const c = document.createElement('button');
+  c.type = 'button';
+  c.className = `check small${isDone(s) ? ' done' : ''}`;
+  c.setAttribute('aria-label', isDone(s) ? 'Mark step not done' : 'Mark step done');
+  c.addEventListener('click', () => act(
+    () => window.api.setCompleted(parent.listId, s.id, !isDone(s)), 'Could not update that step.'
+  ));
+  const t = document.createElement('span');
+  t.className = 'step-title';
+  t.textContent = s.title || '';
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'icon-btn';
+  x.textContent = '×';
+  x.setAttribute('aria-label', 'Delete step');
+  x.addEventListener('click', () => act(
+    () => window.api.deleteTask(parent.listId, s.id), 'Could not delete that step.'
+  ));
+  li.append(c, t, x);
+  return li;
 }
 
 function renderDetail() {
@@ -296,13 +364,15 @@ function renderDetail() {
   el.dMyDay.className = `row-btn${inMyDay(t.id) ? ' on' : ''}`;
   el.dMyDayLabel.textContent = inMyDay(t.id) ? 'In My Day' : 'Add to My Day';
   if (document.activeElement !== el.dDue) el.dDue.value = dueDate(t) || '';
-  if (document.activeElement !== el.dNotes) el.dNotes.value = t.notes || '';
+  if (document.activeElement !== el.dRepeat) el.dRepeat.value = rec().parseRule(t.notes) || '';
+  if (document.activeElement !== el.dNotes) el.dNotes.value = rec().stripRule(t.notes);
+  fillListSelect(el.dList, t.listId);
+
+  el.dSteps.replaceChildren(...childrenOf(t.id).map((s) => stepRow(s, t)));
 
   const bits = [t.listTitle].filter(Boolean);
   if (t.updated) {
-    bits.push(`Updated ${new Date(t.updated).toLocaleDateString(undefined, {
-      month: 'short', day: 'numeric',
-    })}`);
+    bits.push(`Updated ${new Date(t.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`);
   }
   el.dMeta.textContent = bits.join(' · ');
 }
@@ -336,23 +406,16 @@ function select(id) {
 async function reload(force = false) {
   const snap = await window.api.snapshot(force);
   if (!snap.signedIn) return showSignIn();
-  state.snap = {
-    lists: snap.lists || [],
-    myDay: snap.myDay || [],
-    important: snap.important || [],
-  };
+  state.snap = { lists: snap.lists || [], myDay: snap.myDay || [], important: snap.important || [] };
   if (state.view.kind === 'list' && !state.snap.lists.some((l) => l.id === state.view.listId)) {
     state.view = { kind: 'myday', listId: null };
   }
   el.sync.textContent = snap.fetchedAt
-    ? `Synced ${new Date(snap.fetchedAt).toLocaleTimeString(undefined, {
-        hour: 'numeric', minute: '2-digit',
-      })}`
+    ? `Synced ${new Date(snap.fetchedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
     : '';
   render();
 }
 
-/** Run a mutation with a guard so double-clicks cannot fire it twice. */
 async function act(fn, errorMessage) {
   if (state.busy) return;
   state.busy = true;
@@ -382,16 +445,15 @@ async function addTask(titleRaw) {
     return;
   }
   const body = { title };
-  if (state.view.kind === 'myday') body.due = `${todayStr()}T00:00:00.000Z`;
-
+  if (state.view.kind === 'myday' || state.view.kind === 'planned') {
+    body.due = `${todayStr()}T00:00:00.000Z`;
+  }
   await act(async () => {
-    const before = new Set(state.snap.lists.flatMap((l) => l.tasks.map((t) => t.id)));
+    const before = new Set(allTasks().map((t) => t.id));
     await window.api.createTask(listId, body);
-    // If the new task belongs in My Day, mark it once we know its id.
     if (state.view.kind === 'myday' || state.view.kind === 'important') {
       const snap = await window.api.snapshot(false);
-      const fresh = (snap.lists || [])
-        .flatMap((l) => l.tasks)
+      const fresh = (snap.lists || []).flatMap((l) => l.tasks)
         .find((t) => !before.has(t.id) && t.title === title);
       if (fresh) {
         if (state.view.kind === 'myday') await window.api.setMyDay(fresh.id, true);
@@ -399,14 +461,6 @@ async function addTask(titleRaw) {
       }
     }
   }, 'Could not add that task.');
-}
-
-async function listActions(list) {
-  const name = window.prompt(`Rename “${list.title}” to:`, list.title);
-  if (name === null) return;
-  const title = name.trim();
-  if (!title || title === list.title) return;
-  await act(() => window.api.renameList(list.id, title), 'Could not rename that list.');
 }
 
 /* ---------------------------------------------------------------- wire -- */
@@ -418,9 +472,8 @@ el.signinBtn.addEventListener('click', async () => {
   const res = await window.api.signIn();
   el.signinBtn.disabled = false;
   el.signinBtn.textContent = 'Sign in with Google';
-  if (res.ok) {
-    await showApp();
-  } else {
+  if (res.ok) await showApp();
+  else {
     el.signinError.textContent = res.error || 'Sign-in failed.';
     el.signinError.hidden = false;
   }
@@ -428,13 +481,22 @@ el.signinBtn.addEventListener('click', async () => {
 
 el.addForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const value = el.addInput.value;
+  const v = el.addInput.value;
   el.addInput.value = '';
-  await addTask(value);
+  await addTask(v);
   el.addInput.focus();
 });
 
-el.addSelect.addEventListener('change', () => el.addInput.focus());
+el.search.addEventListener('input', () => {
+  state.query = el.search.value.trim();
+  render();
+});
+
+el.sort.addEventListener('change', () => {
+  state.sort = el.sort.value;
+  window.api.setPref('sortBy', state.sort);
+  render();
+});
 
 el.toggleCompleted.addEventListener('click', () => {
   state.showCompleted = !state.showCompleted;
@@ -451,6 +513,22 @@ el.addList.addEventListener('click', async () => {
   if (made) setView({ kind: 'list', listId: made.id });
 });
 
+el.renameList.addEventListener('click', async () => {
+  const list = state.snap.lists.find((l) => l.id === state.view.listId);
+  if (!list) return;
+  const name = window.prompt(`Rename “${list.title}” to:`, list.title);
+  if (name === null) return;
+  const title = name.trim();
+  if (!title || title === list.title) return;
+  await act(() => window.api.renameList(list.id, title), 'Could not rename that list.');
+});
+
+el.deleteList.addEventListener('click', async () => {
+  const list = state.snap.lists.find((l) => l.id === state.view.listId);
+  if (!list) return;
+  await act(() => window.api.deleteList(list.id), 'Could not delete that list.');
+});
+
 el.dCheck.addEventListener('click', () => {
   const t = findTask(state.selId);
   if (t) toggleComplete(t);
@@ -464,12 +542,26 @@ el.dMyDay.addEventListener('click', () =>
   act(() => window.api.setMyDay(state.selId, !inMyDay(state.selId)), 'Could not update My Day.')
 );
 
+el.dStepForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const t = findTask(state.selId);
+  const title = el.dStepInput.value.trim();
+  el.dStepInput.value = '';
+  if (!t || !title) return;
+  await act(async () => {
+    const made = await window.api.createTask(t.listId, { title });
+    const snap = await window.api.snapshot(false);
+    const fresh = (snap.lists || []).flatMap((l) => l.tasks)
+      .find((x) => x.title === title && !x.parent && x.id !== t.id);
+    const id = made?.id || fresh?.id;
+    if (id) await window.api.indentTask(t.listId, id, t.id);
+  }, 'Could not add that step.');
+  el.dStepInput.focus();
+});
+
 el.dTitle.addEventListener('input', () => autoGrow(el.dTitle));
 el.dTitle.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    el.dTitle.blur();
-  }
+  if (e.key === 'Enter') { e.preventDefault(); el.dTitle.blur(); }
 });
 el.dTitle.addEventListener('blur', () => {
   const t = findTask(state.selId);
@@ -486,7 +578,7 @@ el.dTitle.addEventListener('blur', () => {
 el.dNotes.addEventListener('blur', () => {
   const t = findTask(state.selId);
   if (!t) return;
-  const notes = el.dNotes.value;
+  const notes = rec().withRule(el.dNotes.value, rec().parseRule(t.notes));
   if (notes === (t.notes || '')) return;
   act(() => window.api.updateTask(t.listId, t.id, { notes }), 'Could not save those notes.');
 });
@@ -495,10 +587,27 @@ el.dDue.addEventListener('change', () => {
   const t = findTask(state.selId);
   if (!t) return;
   const v = el.dDue.value;
-  act(
-    () => window.api.updateTask(t.listId, t.id, { due: v ? `${v}T00:00:00.000Z` : null }),
-    'Could not set that due date.'
-  );
+  act(() => window.api.updateTask(t.listId, t.id, { due: v ? `${v}T00:00:00.000Z` : null }),
+    'Could not set that due date.');
+});
+
+el.dRepeat.addEventListener('change', () => {
+  const t = findTask(state.selId);
+  if (!t) return;
+  const rule = el.dRepeat.value || null;
+  const notes = rec().withRule(t.notes, rule);
+  const patch = { notes };
+  if (rule && !dueDate(t)) patch.due = `${todayStr()}T00:00:00.000Z`;
+  act(() => window.api.updateTask(t.listId, t.id, patch), 'Could not set that repeat.');
+});
+
+el.dList.addEventListener('change', () => {
+  const t = findTask(state.selId);
+  if (!t) return;
+  const target = el.dList.value;
+  if (!target || target === t.listId) return;
+  state.selId = null;
+  act(() => window.api.moveToList(t.listId, t.id, target), 'Could not move that task.');
 });
 
 el.dDelete.addEventListener('click', async () => {
@@ -510,21 +619,17 @@ el.dDelete.addEventListener('click', async () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && state.selId) {
-    state.selId = null;
-    render();
+  if (e.key === 'Escape') {
+    if (state.query) { state.query = ''; el.search.value = ''; render(); }
+    else if (state.selId) { state.selId = null; render(); }
   }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'f') { e.preventDefault(); el.search.focus(); }
 });
 
 window.api.onSnapshot((snap) => {
-  state.snap = {
-    lists: snap.lists || [],
-    myDay: snap.myDay || [],
-    important: snap.important || [],
-  };
+  state.snap = { lists: snap.lists || [], myDay: snap.myDay || [], important: snap.important || [] };
   el.sync.textContent = `Synced ${new Date(snap.fetchedAt).toLocaleTimeString(undefined, {
-    hour: 'numeric', minute: '2-digit',
-  })}`;
+    hour: 'numeric', minute: '2-digit' })}`;
   render();
 });
 
@@ -537,10 +642,9 @@ window.api.onMenu(async (what) => {
   else if (what === 'view:myday') setView({ kind: 'myday', listId: null });
   else if (what === 'view:all') setView({ kind: 'all', listId: null });
   else if (what === 'view:starred') setView({ kind: 'important', listId: null });
-  else if (what === 'signOut') {
-    await window.api.signOut();
-    showSignIn();
-  }
+  else if (what === 'view:planned') setView({ kind: 'planned', listId: null });
+  else if (what === 'search') el.search.focus();
+  else if (what === 'signOut') { await window.api.signOut(); showSignIn(); }
 });
 
 /* ---------------------------------------------------------------- boot -- */
@@ -553,12 +657,9 @@ function showSignIn() {
 async function showApp() {
   el.signin.hidden = true;
   el.app.hidden = false;
+  const saved = await window.api.getPref('sortBy');
+  if (saved) { state.sort = saved; el.sort.value = saved; }
   await reload(true);
-  const last = await window.api.getPref('lastList');
-  if (last && state.snap.lists.some((l) => l.id === last)) {
-    // keep My Day as the landing view, but remember the list for the add-row
-    el.addSelect.value = last;
-  }
   el.addInput.focus();
 }
 

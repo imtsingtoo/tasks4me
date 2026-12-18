@@ -9,7 +9,6 @@
 </head>
 <body>
 
-<!-- sign-in -->
 <section id="signin" class="signin" hidden>
   <div class="signin-card">
     <div class="mark" aria-hidden="true"></div>
@@ -20,28 +19,37 @@
   </div>
 </section>
 
-<!-- app -->
 <main id="app" class="app" hidden>
   <aside class="sidebar">
     <div class="drag-strip"></div>
+    <div class="search-wrap">
+      <input id="search" type="search" placeholder="Search" aria-label="Search tasks">
+    </div>
     <nav id="smart" class="smart" aria-label="Views"></nav>
     <div class="side-head">
       <span>Lists</span>
       <button id="add-list" class="icon-btn" title="New list (⌘⇧N)" aria-label="New list">+</button>
     </div>
     <nav id="lists" class="lists" aria-label="Task lists"></nav>
-    <div class="side-foot">
-      <span id="sync" class="sync"></span>
-    </div>
+    <div class="side-foot"><span id="sync" class="sync"></span></div>
   </aside>
 
   <section class="content">
     <header class="content-head">
-      <div>
+      <div class="head-text">
         <h2 id="view-title">My Day</h2>
         <p id="view-sub" class="sub"></p>
       </div>
       <div class="head-actions">
+        <select id="sort" aria-label="Sort tasks">
+          <option value="manual">My order</option>
+          <option value="due">Due date</option>
+          <option value="alpha">Alphabetical</option>
+          <option value="important">Importance</option>
+          <option value="created">Recently added</option>
+        </select>
+        <button id="rename-list" class="ghost" hidden>Rename</button>
+        <button id="delete-list" class="ghost danger-text" hidden>Delete list</button>
         <button id="toggle-completed" class="ghost" title="Show completed (⌘⇧C)">Show completed</button>
       </div>
     </header>
@@ -53,7 +61,7 @@
     </form>
 
     <div id="task-scroll" class="task-scroll">
-      <ul id="tasks" class="tasks"></ul>
+      <div id="tasks"></div>
       <p id="empty" class="empty" hidden></p>
     </div>
   </section>
@@ -67,14 +75,38 @@
         <button id="d-star" class="icon-btn star" aria-label="Mark important">★</button>
       </div>
 
+      <div id="d-steps-wrap" class="steps">
+        <ul id="d-steps" class="steps-list"></ul>
+        <form id="d-step-form" class="step-add" autocomplete="off">
+          <span class="add-plus" aria-hidden="true">+</span>
+          <input id="d-step-input" type="text" placeholder="Add step" aria-label="Add a step">
+        </form>
+      </div>
+
       <button id="d-myday" class="row-btn">
         <span class="ico">☀</span><span id="d-myday-label">Add to My Day</span>
       </button>
 
       <label class="row-btn as-label">
-        <span class="ico">▦</span>
-        <span>Due</span>
+        <span class="ico">▦</span><span>Due</span>
         <input id="d-due" type="date" aria-label="Due date">
+      </label>
+
+      <label class="row-btn as-label">
+        <span class="ico">↻</span><span>Repeat</span>
+        <select id="d-repeat" aria-label="Repeat">
+          <option value="">Never</option>
+          <option value="daily">Every day</option>
+          <option value="weekdays">Every weekday</option>
+          <option value="weekly">Every week</option>
+          <option value="monthly">Every month</option>
+          <option value="yearly">Every year</option>
+        </select>
+      </label>
+
+      <label class="row-btn as-label">
+        <span class="ico">▤</span><span>List</span>
+        <select id="d-list" aria-label="Move to list"></select>
       </label>
 
       <textarea id="d-notes" class="notes" rows="6" placeholder="Add notes" aria-label="Notes"></textarea>
@@ -88,7 +120,6 @@
 </main>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
 <script src="app.js"></script>
 </body>
 </html>

@@ -14,14 +14,28 @@ for what you're actually doing today, and a detail pane on the right.
 
 ## Features
 
-- **Sidebar** with all your task lists and live open-task counts
-- **My Day** — a daily working set, cleared each morning, like Microsoft To Do
-- **Important** — star tasks to pull them into one view
-- **Detail pane** for notes, due dates and deletion
-- Completed tasks hidden by default, one click to reveal
-- Background refresh every 60s, so edits made on your phone appear here
-- Full keyboard menu: ⌘N new task, ⌘⇧N new list, ⌘1/2/3 views, ⌘R refresh
-- Light and dark, following the system
+Modelled on Microsoft To Do, built on what the Google Tasks API actually supports.
+
+| | |
+|---|---|
+| **My Day** | A daily working set that clears each morning |
+| **Important** | Star tasks into their own view |
+| **Planned** | Everything with a due date, grouped Overdue / Today / Tomorrow / This week / Later |
+| **All Tasks** | One flat view across every list |
+| **Lists** | Create, rename, delete, with live open-task counts |
+| **Steps** | Real subtasks, nested in Google, counted as "1 of 2" on the parent |
+| **Repeat** | Daily, weekdays, weekly, monthly, yearly — regenerated automatically |
+| **Due dates** | Set, clear, and see overdue in red |
+| **Notes** | Free text, synced |
+| **Search** | ⌘F across titles and notes |
+| **Sort** | My order, due date, alphabetical, importance, recently added |
+| **Move between lists** | From the detail pane |
+| **Reminders** | A macOS notification for anything due today |
+| **Completed** | Hidden by default, ⌘⇧C to reveal |
+
+Keyboard: ⌘N task, ⌘⇧N list, ⌘1–4 views, ⌘F find, ⌘⇧C completed, ⌘R refresh, Esc to close.
+
+Light and dark, following the system.
 
 ## Setup
 
@@ -88,13 +102,32 @@ it stays inert. Your client secret and tokens never enter the renderer.
 Tokens live in `~/Library/Application Support/Tasks/token.json`, mode 600 — never in
 the repo. Local metadata sits beside it in `state.json`.
 
-### One honest limitation
+### Honest limitations
 
-**My Day and Important are local to this Mac.** The Google Tasks API v1 exposes no
-starred field and has no concept of a daily list, so both are stored on your machine
-rather than invented into Google. Your *tasks* sync everywhere; which ones you starred
-or planned for today will not follow you to your phone. Due dates, titles, notes and
-completion all sync properly, because those are real API fields.
+The Google Tasks API is narrower than Microsoft To Do, so some things are approximated
+and some are simply impossible. Nothing here is faked silently.
+
+**My Day and Important live on this Mac.** The API has no starred field and no concept
+of a daily list, so both are stored locally rather than invented into Google. Your
+*tasks* sync everywhere; which ones you starred or pulled into today will not follow
+you to your phone. Titles, notes, due dates, steps and completion all sync properly,
+because those are real API fields.
+
+**Repeat is this app's own.** The API has no recurrence field — Google's own apps can
+set a repeat, but third-party clients can neither read nor write it. So the rule is
+stored as a `🔁 daily` line in the task's notes, which *does* sync, and this app
+materialises the next occurrence once every instance of a series is complete. That
+means: complete the task on your phone and nothing regenerates until you next open
+this app, which then catches up. It will not create every missed day — it jumps to the
+next occurrence on or after today.
+
+**Reminders fire while the app is running** and only for the day something is due.
+Google's `due` field is date-only; it ignores any time you set, so time-of-day
+reminders cannot sync.
+
+**Not possible through the API at all:** file attachments, sharing a list with someone,
+assigning a task to a person, list colours or themes, and grouping lists into folders.
+Drag-to-reorder is possible but isn't built yet.
 
 ## Development
 

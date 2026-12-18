@@ -23,9 +23,23 @@ import time
 API = "https://tasks.googleapis.com/tasks/v1"
 SCOPES = ["https://www.googleapis.com/auth/tasks"]
 HERE = os.path.dirname(os.path.abspath(__file__))
-CREDENTIALS_FILE = os.path.join(HERE, "credentials.json")
+REPO_ROOT = os.path.dirname(HERE)
 TOKEN_FILE = os.path.join(HERE, "token.json")
 EXPORT_FILE = os.path.join(HERE, "todo_export.json")
+
+
+def find_credentials():
+    """Look for the OAuth client beside this script, then in the project root."""
+    import glob
+
+    if os.environ.get("GOOGLE_CLIENT_SECRET_FILE"):
+        return os.environ["GOOGLE_CLIENT_SECRET_FILE"]
+    for folder in (HERE, REPO_ROOT):
+        for name in ("credentials.json", "client_secret_*.json"):
+            hits = sorted(glob.glob(os.path.join(folder, name)))
+            if hits:
+                return hits[0]
+    return None
 
 
 def authorize():
@@ -45,12 +59,15 @@ def authorize():
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
-            if not os.path.exists(CREDENTIALS_FILE):
+            creds_file = find_credentials()
+            if not creds_file:
                 sys.exit(
-                    f"No OAuth client found at {CREDENTIALS_FILE}.\n"
+                    "No OAuth client found. Looked for credentials.json or "
+                    f"client_secret_*.json in:\n  {HERE}\n  {REPO_ROOT}\n"
                     "See README.md for the one-time Google Cloud setup."
                 )
-            flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, SCOPES)
+            print(f"Using OAuth client: {os.path.basename(creds_file)}")
+            flow = InstalledAppFlow.from_client_secrets_file(creds_file, SCOPES)
             creds = flow.run_local_server(port=0)
         with open(TOKEN_FILE, "w") as fh:
             fh.write(creds.to_json())

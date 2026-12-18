@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
+const recurrence = require('../src/recurrence.js');
 
 const HTML = path.join(__dirname, '..', 'src', 'renderer', 'index.html');
 const APP = path.join(__dirname, '..', 'src', 'renderer', 'app.js');
@@ -45,12 +46,22 @@ async function boot(initial) {
   const calls = [];
   let snap = initial ?? snapshot();
 
+  let made = 0;
   const record = (name) => (...args) => {
     calls.push({ name, args });
+    if (name === 'createTask') return Promise.resolve({ ok: true, id: `new${++made}` });
     return Promise.resolve({ ok: true });
   };
 
   win.api = {
+    rec: {
+      parseRule: recurrence.parseRule,
+      stripRule: recurrence.stripRule,
+      withRule: recurrence.withRule,
+      labels: recurrence.LABELS,
+    },
+    moveToList: record('moveToList'),
+    indentTask: record('indentTask'),
     authStatus: async () => ({ signedIn: snap.signedIn }),
     signIn: record('signIn'),
     signOut: record('signOut'),
@@ -95,7 +106,7 @@ test('renders lists and smart views in the sidebar', async () => {
   const sidebar = $$(win, '#lists .nav-item .label').map((n) => n.textContent);
   assert.deepEqual(sidebar, ['cook', 'draw']);
   const smart = $$(win, '#smart .nav-item .label').map((n) => n.textContent);
-  assert.deepEqual(smart, ['My Day', 'All Tasks', 'Important']);
+  assert.deepEqual(smart, ['My Day', 'Important', 'Planned', 'All Tasks']);
 });
 
 test('My Day starts empty and explains itself', async () => {
@@ -113,7 +124,7 @@ test('My Day shows only tasks marked for today', async () => {
 
 test('completed tasks are hidden until asked for', async () => {
   const { win } = await boot();
-  $$(win, '#smart .nav-item')[1].dispatchEvent(new win.Event('click')); // All Tasks
+  $$(win, '#smart .nav-item')[3].dispatchEvent(new win.Event('click')); // All Tasks
   assert.deepEqual(titles(win).sort(), ['Wombat', 'make tempura']);
 
   $(win, '#toggle-completed').dispatchEvent(new win.Event('click'));
@@ -263,4 +274,156 @@ test('deleting the open task closes the pane and calls the API', async () => {
   await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(calls.find((c) => c.name === 'deleteTask').args, ['L2', 't3']);
   assert.equal($(win, '#detail').hidden, true);
+});
+
+/* ------------------------------------------------- features from To Do -- */
+
+const { MARKER } = require('../src/recurrence.js');
+
+test('search filters by title and notes, and Escape clears it', async () => {
+  const { win } = await boot();
+  $$(win, '#smart .nav-item')[3].dispatchEvent(new win.Event('click')); // All Tasks
+  const search = $(win, '#search');
+  search.value = 'wom';
+  search.dispatchEvent(new win.Event('input'));
+  assert.deepEqual(titles(win), ['Wombat']);
+  assert.match($(win, '#view-sub').textContent, /1 match/);
+
+  win.document.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(search.value, '');
+  assert.ok(titles(win).length > 1);
+});
+
+test('Planned groups by when things are due', async () => {
+  const today = new Date().toLocaleDateString('en-CA');
+  const { win } = await boot(
+    snapshot({
+      lists: [
+        {
+          id: 'L1', title: 'cook',
+          tasks: [
+            { id: 'a', title: 'late', due: '2020-01-01T00:00:00.000Z', status: 'needsAction' },
+            { id: 'b', title: 'now', due: `${today}T00:00:00.000Z`, status: 'needsAction' },
+            { id: 'c', title: 'undated', status: 'needsAction' },
+          ],
+        },
+      ],
+    })
+  );
+  $$(win, '#smart .nav-item')[2].dispatchEvent(new win.Event('click')); // Planned
+  const heads = $$(win, '.group-head').map((h) => h.textContent);
+  assert.deepEqual(heads, ['Overdue', 'Today']);
+  assert.equal(titles(win).includes('undated'), false, 'undated tasks stay out of Planned');
+});
+
+test('sorting alphabetically reorders the list', async () => {
+  const { win } = await boot();
+  $$(win, '#smart .nav-item')[3].dispatchEvent(new win.Event('click'));
+  const sort = $(win, '#sort');
+  sort.value = 'alpha';
+  sort.dispatchEvent(new win.Event('change'));
+  assert.deepEqual(titles(win), ['make tempura', 'Wombat']);
+});
+
+test('steps are counted on the parent and hidden from the main list', async () => {
+  const { win } = await boot(
+    snapshot({
+      myDay: ['p1'],
+      lists: [
+        {
+          id: 'L1', title: 'cook',
+          tasks: [
+            { id: 'p1', title: 'dinner', status: 'needsAction' },
+            { id: 's1', title: 'buy pork', parent: 'p1', status: 'completed' },
+            { id: 's2', title: 'marinate', parent: 'p1', status: 'needsAction' },
+          ],
+        },
+      ],
+    })
+  );
+  assert.deepEqual(titles(win), ['dinner'], 'steps do not appear as their own rows');
+  assert.ok($$(win, '.chip').some((c) => c.textContent === '1 of 2'));
+
+  $(win, '.task').dispatchEvent(new win.Event('click'));
+  assert.deepEqual($$(win, '.step-title').map((n) => n.textContent), ['buy pork', 'marinate']);
+});
+
+test('a repeat rule shows as a chip and is stripped out of the notes box', async () => {
+  const { win } = await boot(
+    snapshot({
+      myDay: ['r1'],
+      lists: [
+        {
+          id: 'L1', title: 'Home',
+          tasks: [{ id: 'r1', title: 'stretch', notes: `morning\n${MARKER} daily`, status: 'needsAction' }],
+        },
+      ],
+    })
+  );
+  assert.ok($$(win, '.chip').some((c) => c.textContent === '↻ Every day'));
+  $(win, '.task').dispatchEvent(new win.Event('click'));
+  assert.equal($(win, '#d-repeat').value, 'daily');
+  assert.equal($(win, '#d-notes').value, 'morning', 'the marker line is hidden');
+});
+
+test('choosing a repeat writes the rule into notes and dates the task', async () => {
+  const { win, calls } = await boot(snapshot({ myDay: ['t3'] }));
+  $(win, '.task').dispatchEvent(new win.Event('click'));
+  const sel = $(win, '#d-repeat');
+  sel.value = 'weekdays';
+  sel.dispatchEvent(new win.Event('change'));
+  await new Promise((r) => setTimeout(r, 20));
+  const patch = calls.find((c) => c.name === 'updateTask').args[2];
+  assert.match(patch.notes, /weekdays/);
+  assert.ok(patch.due, 'a repeating task needs a due date to count from');
+});
+
+test('editing notes keeps an existing repeat rule intact', async () => {
+  const { win, calls } = await boot(
+    snapshot({
+      myDay: ['r1'],
+      lists: [
+        {
+          id: 'L1', title: 'Home',
+          tasks: [{ id: 'r1', title: 'stretch', notes: `old\n${MARKER} daily`, status: 'needsAction' }],
+        },
+      ],
+    })
+  );
+  $(win, '.task').dispatchEvent(new win.Event('click'));
+  const notes = $(win, '#d-notes');
+  notes.value = 'new text';
+  notes.dispatchEvent(new win.Event('blur'));
+  await new Promise((r) => setTimeout(r, 20));
+  const sent = calls.find((c) => c.name === 'updateTask').args[2].notes;
+  assert.match(sent, /new text/);
+  assert.match(sent, /daily/, 'the rule must survive a notes edit');
+});
+
+test('changing the list in the detail pane moves the task', async () => {
+  const { win, calls } = await boot(snapshot({ myDay: ['t3'] }));
+  $(win, '.task').dispatchEvent(new win.Event('click'));
+  const sel = $(win, '#d-list');
+  sel.value = 'L1';
+  sel.dispatchEvent(new win.Event('change'));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(calls.find((c) => c.name === 'moveToList').args, ['L2', 't3', 'L1']);
+});
+
+test('list rename and delete buttons only appear on a real list', async () => {
+  const { win } = await boot();
+  assert.equal($(win, '#rename-list').hidden, true, 'hidden in My Day');
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  assert.equal($(win, '#rename-list').hidden, false);
+  assert.equal($(win, '#delete-list').hidden, false);
+});
+
+test('adding a step creates a task and indents it', async () => {
+  const { win, calls } = await boot(snapshot({ myDay: ['t3'] }));
+  $(win, '.task').dispatchEvent(new win.Event('click'));
+  $(win, '#d-step-input').value = 'first step';
+  $(win, '#d-step-form').dispatchEvent(new win.Event('submit'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.ok(calls.some((c) => c.name === 'createTask' && c.args[1].title === 'first step'));
+  assert.ok(calls.some((c) => c.name === 'indentTask'));
 });

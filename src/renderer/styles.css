@@ -241,3 +241,57 @@ button.row-btn:hover { background: var(--hover); color: var(--text); }
 }
 ::-webkit-scrollbar-thumb:hover { background: rgba(128,128,128,0.6); background-clip: content-box; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ------------------------------------------------- search, sort, groups -- */
+
+.search-wrap { padding: 0 10px 8px; }
+#search {
+  width: 100%; padding: 5px 9px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--bg); outline: none;
+  font-size: 12.5px;
+}
+#search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+#search::-webkit-search-cancel-button { cursor: pointer; }
+
+.head-text { min-width: 0; }
+.head-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+#sort {
+  border: 1px solid var(--line); background: var(--bg); color: var(--text-dim);
+  border-radius: 6px; padding: 4px 6px; font-size: 12.5px; outline: none;
+}
+.danger-text { color: var(--danger); }
+
+.group-head {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px;
+  color: var(--text-faint); margin: 16px 12px 4px;
+}
+.group-head:first-child { margin-top: 4px; }
+
+/* ----------------------------------------------------------------- steps -- */
+
+.steps {
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--bg); overflow: hidden;
+}
+.steps-list { list-style: none; margin: 0; padding: 0; }
+.steps-list:empty { display: none; }
+.step {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 9px; align-items: center; padding: 7px 11px;
+}
+.step + .step, .step-add { box-shadow: inset 0 1px 0 var(--line); }
+.step-title { line-height: 1.35; word-break: break-word; }
+.step.done .step-title { color: var(--text-faint); text-decoration: line-through; }
+.check.small { width: 15px; height: 15px; margin: 0; }
+.check.small.done::after { width: 8px; height: 8px; background-size: 8px 8px; }
+.step .icon-btn { opacity: 0; }
+.step:hover .icon-btn, .step .icon-btn:focus { opacity: 1; }
+
+.step-add { display: flex; align-items: center; gap: 9px; padding: 7px 11px; }
+.step-add input { flex: 1 1 auto; border: 0; outline: none; background: none; min-width: 0; }
+.step-add .add-plus { font-size: 14px; }
+
+.row-btn select {
+  border: 0; background: none; outline: none; color: var(--text);
+  max-width: 150px; text-align: right;
+}

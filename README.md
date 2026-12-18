@@ -89,6 +89,18 @@ embedded client secret is not what protects you; PKCE is. Tokens are written to
 `~/Library/Application Support/tasks4me/token.json` with mode 600 and never
 leave the machine.
 
+### If the sign-in screen warns you
+
+Google shows *"Google hasn't verified this app"* because tasks4me asks for a
+**sensitive** scope (your tasks) and has not been through Google's verification
+review. Click **Advanced → Go to tasks4me**. The app talks only to Google's own
+API from your Mac; nothing passes through any server of ours.
+
+Unverified apps are capped at **100 users in total, for the lifetime of the
+project**. If that cap is reached, the app will say so — use **Choose
+credentials file…** on the sign-in screen with your own free Google client
+(steps below) and you are unaffected by anyone else's usage.
+
 **Building it yourself?** There's no client in the repo, by design: Google's
 terms say developer credentials may not be embedded in an open source project,
 so CI injects them at build time from repository secrets. Bring your own:
@@ -217,6 +229,20 @@ That bumps the version, commits, tags and pushes. Watch the Actions tab; when it
 goes green, open the draft release, check the files are attached, and press
 **Publish release**. The draft step is deliberate — nothing reaches users until
 you look at it.
+
+**Publishing for other people.** Two things beyond the build:
+
+1. Add the repository secrets below, so downloads sign in with one click.
+2. In Google Cloud, set the OAuth consent screen to **In production**. While it
+   stays in *Testing*, only addresses you list as test users can sign in at all,
+   and their sign-in expires every 7 days.
+
+Then know the ceiling: the Tasks scope is *sensitive*, so an unverified app
+shows a warning screen and is capped at **100 users total, permanently** — the
+cap does not reset. Passing verification needs brand verification, a privacy
+policy hosted on your own homepage, a written justification for the scope and a
+demo video, and takes around ten business days. Worth doing only if the app
+actually gets used; until then the cap and the warning are the price of free.
 
 **Repository secrets.** Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` under
 Settings → Secrets and variables → Actions. The release workflow bakes them into

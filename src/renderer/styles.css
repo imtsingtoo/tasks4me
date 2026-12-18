@@ -310,3 +310,8 @@ button.row-btn:hover { background: var(--hover); color: var(--text); }
 }
 .task.drop-before::before { top: -1px; }
 .task.drop-after::after { bottom: -1px; }
+
+.setup-note {
+  font-size: 12.5px; color: var(--text-dim); line-height: 1.5;
+  margin: 18px 0 10px;
+}

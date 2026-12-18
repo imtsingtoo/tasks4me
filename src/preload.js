@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('api', {
   // auth
   authStatus: () => invoke('auth:status'),
   signIn: () => invoke('auth:signIn'),
+  chooseCredentials: () => invoke('auth:chooseCredentials'),
   signOut: () => invoke('auth:signOut'),
 
   // data

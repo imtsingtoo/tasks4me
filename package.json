@@ -1,6 +1,6 @@
 {
   "name": "tasks4me",
-  "productName": "Tasks",
+  "productName": "tasks4me",
   "version": "1.0.2",
   "description": "A native-feeling macOS desktop client for Google Tasks, with a list sidebar and a My Day view.",
   "license": "MIT",
@@ -33,8 +33,8 @@
   },
   "build": {
     "appId": "com.imtsingtoo.tasks4me",
-    "productName": "Tasks",
-    "copyright": "Copyright © 2026 imtsingtoo",
+    "productName": "tasks4me",
+    "copyright": "Copyright \u00a9 2026 imtsingtoo",
     "directories": {
       "buildResources": "build",
       "output": "dist"

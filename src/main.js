@@ -4,7 +4,8 @@ const {
   app, BrowserWindow, ipcMain, shell, Menu, dialog, nativeTheme, Notification,
 } = require('electron');
 
-const { Auth } = require('./google/auth');
+const fs = require('fs');
+const { Auth, describeClientProblem, BUNDLED } = require('./google/auth');
 const { TasksClient } = require('./google/tasks');
 const { Store } = require('./store');
 const updater = require('./updater');
@@ -182,7 +183,35 @@ async function write(fn) {
 // ------------------------------------------------------------------- ipc ----
 
 function registerIpc() {
-  ipcMain.handle('auth:status', () => ({ signedIn: Boolean(auth?.signedIn) }));
+  ipcMain.handle('auth:status', () => ({
+    signedIn: Boolean(auth?.signedIn),
+    hasClient: Boolean(auth?.hasClient),
+  }));
+
+  // Let the person point at their Google credentials file; we copy it into the
+  // app's data folder so a packaged build keeps working after a move or update.
+  ipcMain.handle('auth:chooseCredentials', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Choose your Google OAuth client file',
+      message: 'Select the JSON you downloaded from Google Cloud (Desktop app client).',
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+    });
+    if (canceled || !filePaths?.length) return { ok: false, cancelled: true };
+
+    const problem = describeClientProblem(filePaths[0]);
+    if (problem) return { ok: false, error: problem };
+
+    const dest = path.join(app.getPath('userData'), 'credentials.json');
+    try {
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.copyFileSync(filePaths[0], dest);
+      fs.chmodSync(dest, 0o600);
+    } catch (err) {
+      return { ok: false, error: `Could not save that file: ${err.message}` };
+    }
+    return { ok: true };
+  });
 
   ipcMain.handle('auth:signIn', async () => {
     try {
@@ -192,7 +221,11 @@ function registerIpc() {
       await refresh();
       return { ok: true };
     } catch (err) {
-      return { ok: false, error: err.message };
+      const msg =
+        err.message === 'NO_CLIENT'
+          ? 'No Google credentials yet — choose your OAuth client file first.'
+          : err.message;
+      return { ok: false, error: msg, needsClient: err.message === 'NO_CLIENT' };
     }
   });
 
@@ -314,7 +347,7 @@ async function checkForUpdates({ quiet = true } = {}) {
       if (!quiet) {
         await dialog.showMessageBox(win, {
           type: 'info',
-          message: `Tasks ${app.getVersion()} is the latest version.`,
+          message: `tasks4me ${app.getVersion()} is the latest version.`,
           buttons: ['OK'],
         });
       }
@@ -325,7 +358,7 @@ async function checkForUpdates({ quiet = true } = {}) {
       buttons: ['Download', 'Later'],
       defaultId: 0,
       cancelId: 1,
-      message: `Tasks ${res.version} is available`,
+      message: `tasks4me ${res.version} is available`,
       detail:
         (res.notes ? `${res.notes.slice(0, 400)}\n\n` : '') +
         'The download opens in your browser. Replace the app in Applications, ' +
@@ -396,11 +429,16 @@ function buildMenu() {
 // ------------------------------------------------------------------ boot ----
 
 app.whenReady().then(() => {
-  app.setName('Tasks');
+  app.setName('tasks4me');
   nativeTheme.themeSource = 'system';
 
   store = new Store(path.join(app.getPath('userData'), 'state.json'));
-  auth = new Auth(REPO_ROOT, path.join(app.getPath('userData'), 'token.json'), (url) =>
+  // Search order: the app's own data folder first (where the picker copies it),
+  // then the project root for running from source, then the bundle resources.
+  // userData first (what the person chose), then the project root when running
+  // from source, then the credentials baked into the build.
+  const searchDirs = [app.getPath('userData'), REPO_ROOT, process.resourcesPath, BUNDLED];
+  auth = new Auth(searchDirs, path.join(app.getPath('userData'), 'token.json'), (url) =>
     shell.openExternal(url)
   );
   auth.load();

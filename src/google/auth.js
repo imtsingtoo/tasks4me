@@ -8,31 +8,81 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 
+const BUNDLED = path.join(__dirname, 'bundled-credentials.json');
+
 const SCOPE = 'https://www.googleapis.com/auth/tasks';
 
-function findClientSecret(repoRoot) {
-  if (process.env.GOOGLE_CLIENT_SECRET_FILE) return process.env.GOOGLE_CLIENT_SECRET_FILE;
-  const candidates = fs
-    .readdirSync(repoRoot)
-    .filter((f) => f === 'credentials.json' || /^client_secret_.*\.json$/.test(f));
-  if (!candidates.length) {
-    throw new Error(
-      'No OAuth client file found. Put your Google "Desktop app" credentials JSON in the ' +
-        'project root as credentials.json (or client_secret_*.json). See README.md.'
-    );
-  }
-  return path.join(repoRoot, candidates[0]);
+const b64url = (buf) =>
+  buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/**
+ * PKCE (RFC 7636). Google requires this for desktop clients, and it is what
+ * actually protects the exchange — a secret shipped inside an app is not
+ * secret (RFC 8252 section 8.5).
+ */
+function makePkce() {
+  const verifier = b64url(crypto.randomBytes(64));
+  const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
+  return { verifier, challenge };
 }
 
-function loadClient(repoRoot) {
-  const raw = JSON.parse(fs.readFileSync(findClientSecret(repoRoot), 'utf8'));
-  const cfg = raw.installed || raw.web;
-  if (!cfg) throw new Error('Credentials file has neither an "installed" nor a "web" section.');
-  if (!raw.installed) {
-    throw new Error(
-      'That looks like a "Web application" OAuth client. This app needs a "Desktop app" client.'
-    );
+/**
+ * Look for the OAuth client in every plausible place, so this works both from
+ * source and from a packaged .app (where the repo root is inside the bundle
+ * and holds no credentials).
+ *
+ * @param {string[]} dirs search order
+ * @returns {string|null}
+ */
+function findClientSecret(dirs) {
+  if (process.env.GOOGLE_CLIENT_SECRET_FILE) {
+    const p = process.env.GOOGLE_CLIENT_SECRET_FILE;
+    return fs.existsSync(p) ? p : null;
   }
+  for (const dir of dirs) {
+    if (dir === BUNDLED && fs.existsSync(BUNDLED)) return BUNDLED;
+    if (!dir) continue;
+    let entries;
+    try {
+      entries = fs.readdirSync(dir);
+    } catch {
+      continue; // directory may not exist in a packaged app
+    }
+    const hit = entries
+      .filter((f) => f === 'credentials.json' || /^client_secret_.*\.json$/.test(f))
+      .sort()[0];
+    if (hit) return path.join(dir, hit);
+  }
+  return null;
+}
+
+/** Validate a candidate file and return where it went wrong, or null if fine. */
+function describeClientProblem(file) {
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return 'That file is not valid JSON.';
+  }
+  if (raw.web) {
+    return 'That is a "Web application" client. Tasks needs a "Desktop app" client.';
+  }
+  if (!raw.installed) {
+    return 'That JSON has no "installed" section, so it is not a Desktop app client.';
+  }
+  if (!raw.installed.client_id || !raw.installed.client_secret) {
+    return 'That client is missing its id or secret.';
+  }
+  return null;
+}
+
+function loadClient(dirs) {
+  const file = findClientSecret(dirs);
+  if (!file) throw new Error('NO_CLIENT');
+  const problem = describeClientProblem(file);
+  if (problem) throw new Error(problem);
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const cfg = raw.installed;
   return {
     clientId: cfg.client_id,
     clientSecret: cfg.client_secret,
@@ -43,15 +93,24 @@ function loadClient(repoRoot) {
 
 class Auth {
   /**
-   * @param {string} repoRoot  where the client secret lives
+   * @param {string[]} searchDirs  where to look for the client secret
    * @param {string} tokenPath where to cache tokens (outside the repo)
    * @param {(url: string) => void} openBrowser
    */
-  constructor(repoRoot, tokenPath, openBrowser) {
-    this.repoRoot = repoRoot;
+  constructor(searchDirs, tokenPath, openBrowser) {
+    this.searchDirs = Array.isArray(searchDirs) ? searchDirs : [searchDirs];
     this.tokenPath = tokenPath;
     this.openBrowser = openBrowser;
     this.tokens = null;
+  }
+
+  /** Is an OAuth client available at all? */
+  get hasClient() {
+    try {
+      return Boolean(findClientSecret(this.searchDirs));
+    } catch {
+      return false;
+    }
   }
 
   get signedIn() {
@@ -83,10 +142,11 @@ class Auth {
 
   /** Full consent flow. Resolves once tokens are stored. */
   async signIn() {
-    const client = loadClient(this.repoRoot);
+    const client = loadClient(this.searchDirs);
     const state = crypto.randomBytes(16).toString('hex');
+    const pkce = makePkce();
 
-    const { code, redirectUri } = await this._awaitCode(client, state);
+    const { code, redirectUri } = await this._awaitCode(client, state, pkce.challenge);
 
     const body = new URLSearchParams({
       code,
@@ -94,6 +154,7 @@ class Auth {
       client_secret: client.clientSecret,
       redirect_uri: redirectUri,
       grant_type: 'authorization_code',
+      code_verifier: pkce.verifier,
     });
     const res = await fetch(client.tokenUri, {
       method: 'POST',
@@ -113,7 +174,7 @@ class Auth {
     this.save();
   }
 
-  _awaitCode(client, state) {
+  _awaitCode(client, state, codeChallenge) {
     return new Promise((resolve, reject) => {
       const server = http.createServer((req, res) => {
         const url = new URL(req.url, 'http://127.0.0.1');
@@ -167,6 +228,8 @@ class Auth {
           access_type: 'offline',
           prompt: 'consent',
           state,
+          code_challenge: codeChallenge,
+          code_challenge_method: 'S256',
         });
         this.openBrowser(`${client.authUri}?${params}`);
       });
@@ -188,7 +251,7 @@ class Auth {
     if (this.tokens.access_token && Date.now() < (this.tokens.expires_at || 0)) {
       return this.tokens.access_token;
     }
-    const client = loadClient(this.repoRoot);
+    const client = loadClient(this.searchDirs);
     const res = await fetch(client.tokenUri, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -214,4 +277,4 @@ class Auth {
   }
 }
 
-module.exports = { Auth, loadClient, findClientSecret, SCOPE };
+module.exports = { Auth, loadClient, findClientSecret, describeClientProblem, makePkce, BUNDLED, SCOPE };

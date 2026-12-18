@@ -6,6 +6,7 @@ const rec = () => window.api.rec;
 
 const el = {
   signin: $('signin'), signinBtn: $('signin-btn'), signinError: $('signin-error'),
+  needsClient: $('needs-client'), chooseCreds: $('choose-creds'),
   app: $('app'), search: $('search'), smart: $('smart'), lists: $('lists'),
   addList: $('add-list'), sync: $('sync'),
   title: $('view-title'), sub: $('view-sub'), sort: $('sort'),
@@ -497,7 +498,7 @@ function select(id) {
 
 async function reload(force = false) {
   const snap = await window.api.snapshot(force);
-  if (!snap.signedIn) return showSignIn();
+  if (!snap.signedIn) return showSignIn(true);
   state.snap = {
     lists: snap.lists || [], myDay: snap.myDay || [],
     important: snap.important || [], myDayOrder: snap.myDayOrder || [],
@@ -567,11 +568,26 @@ el.signinBtn.addEventListener('click', async () => {
   const res = await window.api.signIn();
   el.signinBtn.disabled = false;
   el.signinBtn.textContent = 'Sign in with Google';
-  if (res.ok) await showApp();
-  else {
-    el.signinError.textContent = res.error || 'Sign-in failed.';
-    el.signinError.hidden = false;
+  if (res.ok) {
+    await showApp();
+    return;
   }
+  if (res.needsClient && el.needsClient) el.needsClient.hidden = false;
+  el.signinError.textContent = res.error || 'Sign-in failed.';
+  el.signinError.hidden = false;
+});
+
+el.chooseCreds?.addEventListener('click', async () => {
+  const res = await window.api.chooseCredentials();
+  if (res.cancelled) return;
+  if (!res.ok) {
+    el.signinError.textContent = res.error || 'That file did not work.';
+    el.signinError.hidden = false;
+    return;
+  }
+  el.signinError.hidden = true;
+  el.needsClient.hidden = true;
+  el.signinBtn.click();
 });
 
 el.addForm.addEventListener('submit', async (e) => {
@@ -747,9 +763,11 @@ window.api.onMenu(async (what) => {
 
 /* ---------------------------------------------------------------- boot -- */
 
-function showSignIn() {
+function showSignIn(hasClient = true) {
   el.app.hidden = true;
   el.signin.hidden = false;
+  // Only surface the manual file picker when the build has no client of its own.
+  if (el.needsClient) el.needsClient.hidden = hasClient;
 }
 
 async function showApp() {
@@ -762,7 +780,7 @@ async function showApp() {
 }
 
 (async function boot() {
-  const { signedIn } = await window.api.authStatus();
+  const { signedIn, hasClient } = await window.api.authStatus();
   if (signedIn) await showApp();
-  else showSignIn();
+  else showSignIn(hasClient);
 })();

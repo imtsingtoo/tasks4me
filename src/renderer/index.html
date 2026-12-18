@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:;">
-<title>Tasks</title>
+<title>tasks4me</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,9 +12,16 @@
 <section id="signin" class="signin" hidden>
   <div class="signin-card">
     <div class="mark" aria-hidden="true"></div>
-    <h1>Tasks</h1>
+    <h1>tasks4me</h1>
     <p>A desktop home for your Google Tasks. Everything you change here shows up on your phone.</p>
     <button id="signin-btn" class="primary">Sign in with Google</button>
+    <div id="needs-client" hidden>
+      <p class="setup-note">
+        This build has no Google client bundled, so it needs your own — a free
+        “Desktop app” credential from Google Cloud. It stays on this Mac.
+      </p>
+      <button id="choose-creds" class="ghost">Choose credentials file…</button>
+    </div>
     <p id="signin-error" class="error" role="alert" hidden></p>
   </div>
 </section>

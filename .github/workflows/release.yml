@@ -44,6 +44,16 @@ jobs:
 
       # Unsigned on purpose: notarizing needs a paid Apple Developer ID.
       # To sign later, add CSC_LINK + CSC_KEY_PASSWORD secrets and drop identity:null.
+      # Bakes the OAuth client into the build so downloads can just sign in.
+      # Desktop clients are public clients: the secret is not confidential
+      # (RFC 8252 s8.5) and PKCE protects the exchange. Skipped silently when
+      # the secrets are absent, e.g. on a fork.
+      - name: Bundle OAuth client
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: node scripts/write-credentials.js
+
       - name: Build
         run: npx electron-builder --mac --publish never
 

@@ -1,4 +1,4 @@
-# Tasks for Mac
+# tasks4me
 
 A desktop client for **Google Tasks** on macOS, because Google never shipped one.
 
@@ -15,23 +15,23 @@ for what you're actually doing today, and a detail pane on the right.
 ## Download
 
 Grab the latest `.dmg` from [**Releases**](../../releases) — `arm64` for Apple
-Silicon, `x64` for Intel — and drag **Tasks** into Applications.
+Silicon, `x64` for Intel — and drag **tasks4me** into Applications.
 
 **First launch needs one extra step.** Builds are signed *ad hoc* — a real
 signature, but not one from Apple — so Gatekeeper asks before running it once:
 
-> **Right-click Tasks.app → Open → Open**
+> **Right-click tasks4me.app → Open → Open**
 
 or open it normally and then allow it under **System Settings → Privacy &
 Security → Open Anyway**. Once only; after that it launches like anything else.
 
-If you ever see *"Tasks is damaged and can't be opened"*, that is a genuinely
+If you ever see *"tasks4me is damaged and can't be opened"*, that is a genuinely
 unsigned build, not a corrupt download — Apple Silicon refuses to execute any
 binary without at least an ad-hoc signature. Fix a local copy with:
 
 ```bash
-xattr -cr /Applications/Tasks.app
-codesign --force --deep --sign - /Applications/Tasks.app
+xattr -cr /Applications/tasks4me.app
+codesign --force --deep --sign - /Applications/tasks4me.app
 ```
 
 Signing costs $99/year for an Apple Developer ID. If you'd rather not trust an
@@ -39,8 +39,8 @@ unsigned binary, build it yourself — see [Running from source](#running-from-s
 
 ## Updating
 
-Tasks checks GitHub for a newer release shortly after launch, and from
-**Tasks → Check for Updates…**. When one exists it offers to open the release
+tasks4me checks GitHub for a newer release shortly after launch, and from
+**tasks4me → Check for Updates…**. When one exists it offers to open the release
 page; download the new `.dmg` and replace the app. Your sign-in and local
 settings are untouched.
 
@@ -77,33 +77,41 @@ Keyboard: ⌘N task, ⌘⇧N list, ⌘1–4 views, ⌘F find, ⌘⇧C completed,
 
 Light and dark, following the system.
 
-## Running from source
+## Signing in
 
-### 1. Create a Google OAuth client
+**A downloaded release just works.** Click *Sign in with Google*, approve it in
+your browser, done. The OAuth client is baked into the build.
 
-The Tasks API needs credentials tied to your own Google account. Once, about five minutes:
+Sign-in follows [RFC 8252](https://www.rfc-editor.org/info/rfc8252/): the system
+browser, a loopback redirect on `127.0.0.1`, and **PKCE** (S256). Desktop apps
+are public clients — Google says plainly that they cannot keep secrets — so the
+embedded client secret is not what protects you; PKCE is. Tokens are written to
+`~/Library/Application Support/tasks4me/token.json` with mode 600 and never
+leave the machine.
+
+**Building it yourself?** There's no client in the repo, by design: Google's
+terms say developer credentials may not be embedded in an open source project,
+so CI injects them at build time from repository secrets. Bring your own:
 
 1. Create a project: <https://console.cloud.google.com/projectcreate>
 2. Enable the API: <https://console.cloud.google.com/apis/library/tasks.googleapis.com>
-3. **APIs & Services → OAuth consent screen** → External. Fill in the app name and
-   your email. Leave it in **Testing** and add your own address under **Test users** —
-   no verification review needed.
+3. **OAuth consent screen** → External. Add your own address under **Test users**,
+   then **Publish app** — while it stays in Testing, Google expires your sign-in
+   every 7 days.
 4. **Credentials → Create credentials → OAuth client ID → Desktop app**. Download the JSON.
-5. Drop that file in the project root. Either name works:
-   `credentials.json` or the `client_secret_*.json` Google gives you.
+5. Either drop it in the project root as `credentials.json`, or launch the app
+   and use **Choose credentials file…** on the sign-in screen, which copies it
+   into the app's data folder.
 
-It must be a **Desktop app** client. A Web application client will be rejected with a
-clear error.
+The app looks in, in order: `$GOOGLE_CLIENT_SECRET_FILE`, its own data folder,
+the project root, then whatever was bundled at build time.
 
-### 2. Run it
+## Running from source
 
 ```bash
 npm install
 npm start
 ```
-
-Click **Sign in with Google**. Your browser opens, you approve, the window fills in.
-You'll see an "unverified app" warning — it's your own app, so **Advanced → Go to …**.
 
 ## Migrating from Microsoft To Do
 
@@ -136,7 +144,8 @@ test/                31 tests: API client, local store, and the UI under jsdom
 renderer talks to the main process only through the narrow `preload.js` bridge. A
 strict CSP blocks remote scripts. All user-supplied text is written with `textContent`,
 never `innerHTML` — there are tests that specifically try to inject markup and assert
-it stays inert. Your client secret and tokens never enter the renderer.
+it stays inert. Your client secret and tokens never enter the renderer. Sign-in uses PKCE, and
+the OAuth callback checks a random `state` before accepting a code.
 
 **Where things are stored.** The client secret stays in the (gitignored) project root.
 Tokens live in `~/Library/Application Support/Tasks/token.json`, mode 600 — never in
@@ -186,7 +195,7 @@ a fake IPC bridge, so the UI logic is covered without launching Electron.
 npm run dist
 ```
 
-Writes `dist/Tasks-<version>-arm64.dmg` (and x64, and `.zip` of each). `npm run pack`
+Writes `dist/tasks4me-<version>-arm64.dmg` (and x64, and `.zip` of each). `npm run pack`
 is faster if you just want an unpackaged `.app` to test.
 
 ## Releasing
@@ -208,6 +217,11 @@ That bumps the version, commits, tags and pushes. Watch the Actions tab; when it
 goes green, open the draft release, check the files are attached, and press
 **Publish release**. The draft step is deliberate — nothing reaches users until
 you look at it.
+
+**Repository secrets.** Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` under
+Settings → Secrets and variables → Actions. The release workflow bakes them into
+the build so downloads can sign in without any setup. Without them the build
+still succeeds — users are just asked for their own client file instead.
 
 To sign the builds later: add `CSC_LINK` (your `.p12`, base64-encoded) and
 `CSC_KEY_PASSWORD` as repository secrets, remove `"identity": null` from the

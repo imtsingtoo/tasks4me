@@ -1,0 +1,26 @@
+# ---- secrets: never commit ----
+client_secret_*.json
+credentials.json
+token.json
+*.pem
+.env
+.env.*
+
+# ---- local app state ----
+.local-state/
+
+# ---- node ----
+node_modules/
+npm-debug.log*
+dist/
+out/
+*.tsbuildinfo
+
+# ---- python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---- macOS ----
+.DS_Store

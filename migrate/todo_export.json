@@ -1,0 +1,121 @@
+{
+  "_comment": "Open (notStarted) tasks exported from Microsoft To Do on 2026-12-18. Checklist items folded into notes.",
+  "lists": [
+    {
+      "name": "Tasks",
+      "tasks": [
+        { "title": "train models on other slides" }
+      ]
+    },
+    {
+      "name": "Books",
+      "tasks": [
+        { "title": "Knowing God" },
+        { "title": "The awe of God" },
+        { "title": "East of eden" },
+        { "title": "The road by cormack" },
+        { "title": "Frakenstein merry shelly" },
+        { "title": "The brothers karamazov" }
+      ]
+    },
+    {
+      "name": "Church",
+      "tasks": [
+        {
+          "title": "Monday Night Prayer",
+          "notes": "Recurring Mondays 8:00 PM. Originally generated from your 'Event' calendar \u2014 you may not need this as a task in Google Tasks since the calendar event already exists.",
+          "due": "2026-12-21"
+        }
+      ]
+    },
+    {
+      "name": "cook",
+      "tasks": [
+        { "title": "white pepper in vegetables before cooking (poet wash)" },
+        { "title": "make tempura" },
+        { "title": "siaopao asado (bbq)" },
+        { "title": "elevating pancit canton" },
+        { "title": "soba w/ egg drop soup", "notes": "- chicken thigh" },
+        { "title": "garlic noodles" },
+        { "title": "miso glazed brussel sprouts" }
+      ]
+    },
+    {
+      "name": "draw",
+      "tasks": [
+        { "title": "Wombat" },
+        { "title": "crow" },
+        { "title": "crab" },
+        { "title": "Duck" },
+        { "title": "Fox" },
+        { "title": "Rabbit" },
+        { "title": "Hyhena" },
+        { "title": "lamb" },
+        { "title": "Large fingerprint as a maze lol" },
+        { "title": "lying down on green pastures", "notes": "painting\nREST\n\nReference: sheep resting (Google Images search saved in the original task)" },
+        { "title": "draw pedro raccoon" },
+        { "title": "Cat mad in the hat" },
+        { "title": "Owl sleep" }
+      ]
+    },
+    {
+      "name": "Home",
+      "tasks": [
+        {
+          "title": "create a scrapbook frame for my japan trip",
+          "notes": "- pick pictures to use\n- use the pamphlet that, stamp out japan\n- use it as a background piece"
+        }
+      ]
+    },
+    {
+      "name": "movies",
+      "tasks": [
+        { "title": "tuner" },
+        { "title": "La la land" },
+        { "title": "Casablanca" },
+        { "title": "Waves", "notes": "Watch seriously" },
+        { "title": "The man who knew infinity" },
+        { "title": "Hacksaw ridge" },
+        { "title": "Tinder swindler" },
+        { "title": "harry potter series" },
+        { "title": "twilight 3" }
+      ]
+    },
+    {
+      "name": "School",
+      "tasks": [
+        {
+          "title": "research lab + study",
+          "notes": "Recurring weekdays 9:00 AM. Originally generated from your 'Class' calendar \u2014 the calendar event already covers this.",
+          "due": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "name": "shows",
+      "tasks": [
+        { "title": "one piece?" },
+        { "title": "the last of us" },
+        { "title": "Handsmaid tale" },
+        { "title": "Full metal alchemist" }
+      ]
+    },
+    {
+      "name": "songs 2 learn",
+      "tasks": [
+        { "title": "Hosanna" },
+        { "title": "Days!" },
+        { "title": "Olivia dean dive" },
+        { "title": "Lead me to the xros" },
+        { "title": "Move your Heart" },
+        { "title": "What a God" },
+        { "title": "Holy Forever" },
+        { "title": "goodness of God bethel" }
+      ]
+    },
+    {
+      "name": "Work",
+      "tasks": []
+    }
+  ]
+}

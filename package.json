@@ -1,0 +1,23 @@
+{
+  "name": "tasks-for-mac",
+  "productName": "Tasks",
+  "version": "1.0.0",
+  "description": "A native-feeling macOS desktop client for Google Tasks, with a list sidebar and a My Day view.",
+  "license": "MIT",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "electron": "38.1.2",
+    "jsdom": "^31.3.0"
+  },
+  "keywords": [
+    "google-tasks",
+    "macos",
+    "electron",
+    "todo",
+    "tasks"
+  ]
+}

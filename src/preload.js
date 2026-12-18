@@ -1,0 +1,51 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+
+const invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
+
+contextBridge.exposeInMainWorld('api', {
+  // auth
+  authStatus: () => invoke('auth:status'),
+  signIn: () => invoke('auth:signIn'),
+  signOut: () => invoke('auth:signOut'),
+
+  // data
+  snapshot: (force) => invoke('data:snapshot', force),
+
+  // lists
+  createList: (title) => invoke('list:create', title),
+  renameList: (id, title) => invoke('list:rename', id, title),
+  deleteList: (id) => invoke('list:delete', id),
+
+  // tasks
+  createTask: (listId, body) => invoke('task:create', listId, body),
+  updateTask: (listId, taskId, patch) => invoke('task:update', listId, taskId, patch),
+  setCompleted: (listId, taskId, done) => invoke('task:complete', listId, taskId, done),
+  deleteTask: (listId, taskId) => invoke('task:delete', listId, taskId),
+  clearCompleted: (listId) => invoke('task:clearCompleted', listId),
+
+  // my day (local)
+  setMyDay: (taskId, on) => invoke('myday:set', taskId, on),
+  setImportant: (taskId, on) => invoke('important:set', taskId, on),
+
+  // prefs
+  getPref: (k) => invoke('pref:get', k),
+  setPref: (k, v) => invoke('pref:set', k, v),
+
+  // events
+  onSnapshot: (cb) => {
+    const h = (_e, payload) => cb(payload);
+    ipcRenderer.on('data:snapshot', h);
+    return () => ipcRenderer.removeListener('data:snapshot', h);
+  },
+  onStatus: (cb) => {
+    const h = (_e, payload) => cb(payload);
+    ipcRenderer.on('app:status', h);
+    return () => ipcRenderer.removeListener('app:status', h);
+  },
+  onMenu: (cb) => {
+    const h = (_e, payload) => cb(payload);
+    ipcRenderer.on('menu', h);
+    return () => ipcRenderer.removeListener('menu', h);
+  },
+});

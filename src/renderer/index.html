@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:;">
+<title>Tasks</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- sign-in -->
+<section id="signin" class="signin" hidden>
+  <div class="signin-card">
+    <div class="mark" aria-hidden="true"></div>
+    <h1>Tasks</h1>
+    <p>A desktop home for your Google Tasks. Everything you change here shows up on your phone.</p>
+    <button id="signin-btn" class="primary">Sign in with Google</button>
+    <p id="signin-error" class="error" role="alert" hidden></p>
+  </div>
+</section>
+
+<!-- app -->
+<main id="app" class="app" hidden>
+  <aside class="sidebar">
+    <div class="drag-strip"></div>
+    <nav id="smart" class="smart" aria-label="Views"></nav>
+    <div class="side-head">
+      <span>Lists</span>
+      <button id="add-list" class="icon-btn" title="New list (⌘⇧N)" aria-label="New list">+</button>
+    </div>
+    <nav id="lists" class="lists" aria-label="Task lists"></nav>
+    <div class="side-foot">
+      <span id="sync" class="sync"></span>
+    </div>
+  </aside>
+
+  <section class="content">
+    <header class="content-head">
+      <div>
+        <h2 id="view-title">My Day</h2>
+        <p id="view-sub" class="sub"></p>
+      </div>
+      <div class="head-actions">
+        <button id="toggle-completed" class="ghost" title="Show completed (⌘⇧C)">Show completed</button>
+      </div>
+    </header>
+
+    <form id="add-form" class="add-row" autocomplete="off">
+      <span class="add-plus" aria-hidden="true">+</span>
+      <input id="add-input" type="text" placeholder="Add a task" aria-label="Add a task">
+      <select id="add-list-select" aria-label="List for the new task"></select>
+    </form>
+
+    <div id="task-scroll" class="task-scroll">
+      <ul id="tasks" class="tasks"></ul>
+      <p id="empty" class="empty" hidden></p>
+    </div>
+  </section>
+
+  <aside id="detail" class="detail" hidden aria-label="Task details">
+    <div class="drag-strip"></div>
+    <div class="detail-body">
+      <div class="detail-top">
+        <button id="d-check" class="check" aria-label="Mark complete"></button>
+        <textarea id="d-title" rows="1" aria-label="Task title"></textarea>
+        <button id="d-star" class="icon-btn star" aria-label="Mark important">★</button>
+      </div>
+
+      <button id="d-myday" class="row-btn">
+        <span class="ico">☀</span><span id="d-myday-label">Add to My Day</span>
+      </button>
+
+      <label class="row-btn as-label">
+        <span class="ico">▦</span>
+        <span>Due</span>
+        <input id="d-due" type="date" aria-label="Due date">
+      </label>
+
+      <textarea id="d-notes" class="notes" rows="6" placeholder="Add notes" aria-label="Notes"></textarea>
+
+      <div class="detail-foot">
+        <span id="d-meta" class="meta"></span>
+        <button id="d-delete" class="danger">Delete task</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

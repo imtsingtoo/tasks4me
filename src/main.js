@@ -7,6 +7,8 @@ const {
 const { Auth } = require('./google/auth');
 const { TasksClient } = require('./google/tasks');
 const { Store } = require('./store');
+const updater = require('./updater');
+const pkg = require('../package.json');
 const { parseRule, nextDueFrom } = require('./recurrence');
 
 const REPO_ROOT = path.join(__dirname, '..');
@@ -292,6 +294,44 @@ function registerIpc() {
   });
 }
 
+/** Check GitHub for a newer release. `quiet` suppresses the "you're current" box. */
+async function checkForUpdates({ quiet = true } = {}) {
+  try {
+    const res = await updater.check(pkg, app.getVersion());
+    if (!res.update) {
+      if (!quiet) {
+        await dialog.showMessageBox(win, {
+          type: 'info',
+          message: `Tasks ${app.getVersion()} is the latest version.`,
+          buttons: ['OK'],
+        });
+      }
+      return;
+    }
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'info',
+      buttons: ['Download', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+      message: `Tasks ${res.version} is available`,
+      detail:
+        (res.notes ? `${res.notes.slice(0, 400)}\n\n` : '') +
+        'The download opens in your browser. Replace the app in Applications, ' +
+        'then reopen it — your sign-in and settings are kept.',
+    });
+    if (response === 0) shell.openExternal(res.url);
+  } catch (err) {
+    if (!quiet) {
+      await dialog.showMessageBox(win, {
+        type: 'warning',
+        message: 'Could not check for updates.',
+        detail: err.message,
+        buttons: ['OK'],
+      });
+    }
+  }
+}
+
 // ------------------------------------------------------------------ menu ----
 
 function buildMenu() {
@@ -301,6 +341,7 @@ function buildMenu() {
       label: app.name,
       submenu: [
         { role: 'about' },
+        { label: 'Check for Updates…', click: () => checkForUpdates({ quiet: false }) },
         { type: 'separator' },
         { label: 'Sign Out', click: () => win?.webContents.send('menu', 'signOut') },
         { type: 'separator' },
@@ -359,6 +400,9 @@ app.whenReady().then(() => {
   registerIpc();
   buildMenu();
   createWindow();
+
+  // A quiet look for a newer release, once, shortly after launch.
+  setTimeout(() => checkForUpdates({ quiet: true }), 8000).unref?.();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

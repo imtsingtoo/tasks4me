@@ -12,6 +12,40 @@ for what you're actually doing today, and a detail pane on the right.
 
 ![MIT](https://img.shields.io/badge/license-MIT-blue)
 
+## Download
+
+Grab the latest `.dmg` from [**Releases**](../../releases) — `arm64` for Apple
+Silicon, `x64` for Intel — and drag **Tasks** into Applications.
+
+**First launch needs one extra step.** This app is not signed by Apple, so
+macOS will refuse to open it from a double-click. Instead:
+
+> **Right-click Tasks.app → Open → Open**
+
+Once only; after that it launches normally. If macOS claims the app is
+"damaged", that's the quarantine flag — clear it with:
+
+```bash
+xattr -cr /Applications/Tasks.app
+```
+
+Signing costs $99/year for an Apple Developer ID. If you'd rather not trust an
+unsigned binary, build it yourself — see [Running from source](#running-from-source).
+
+## Updating
+
+Tasks checks GitHub for a newer release shortly after launch, and from
+**Tasks → Check for Updates…**. When one exists it offers to open the release
+page; download the new `.dmg` and replace the app. Your sign-in and local
+settings are untouched.
+
+It does not update itself silently, and that is not an oversight: macOS
+auto-update runs through Squirrel.Mac, which refuses to update an app without a
+real Apple Developer ID signature. An unsigned app can tell you about an update
+but cannot install one. Buying a Developer ID would let this become a true
+auto-updater — swap the check for `electron-updater` and remove `identity: null`
+from `package.json`.
+
 ## Features
 
 Modelled on Microsoft To Do, built on what the Google Tasks API actually supports.
@@ -37,7 +71,7 @@ Keyboard: ⌘N task, ⌘⇧N list, ⌘1–4 views, ⌘F find, ⌘⇧C completed,
 
 Light and dark, following the system.
 
-## Setup
+## Running from source
 
 ### 1. Create a Google OAuth client
 
@@ -138,16 +172,39 @@ npm test     # 31 tests, no network or credentials needed
 The tests stub `fetch` for the API client and drive the real renderer inside jsdom with
 a fake IPC bridge, so the UI logic is covered without launching Electron.
 
-## Packaging
-
-To get a double-clickable `.app`:
+## Building a .app yourself
 
 ```bash
-npm install --save-dev @electron/packager
-npx electron-packager . Tasks --platform=darwin --arch=arm64 --out=dist
+npm run dist
 ```
 
-Unsigned, so the first launch needs right-click → Open.
+Writes `dist/Tasks-<version>-arm64.dmg` (and x64, and `.zip` of each). `npm run pack`
+is faster if you just want an unpackaged `.app` to test.
+
+## Releasing
+
+Two GitHub Actions workflows:
+
+- **CI** runs the test suite on every push and pull request.
+- **Release** fires on a `v*` tag: it runs the tests, checks the tag matches
+  `package.json`, builds the Mac app on a real macOS runner, and attaches the
+  `.dmg` and `.zip` files to a **draft** GitHub Release.
+
+To cut one:
+
+```bash
+npm run release -- patch     # or minor, major, or an explicit 1.4.0
+```
+
+That bumps the version, commits, tags and pushes. Watch the Actions tab; when it
+goes green, open the draft release, check the files are attached, and press
+**Publish release**. The draft step is deliberate — nothing reaches users until
+you look at it.
+
+To sign the builds later: add `CSC_LINK` (your `.p12`, base64-encoded) and
+`CSC_KEY_PASSWORD` as repository secrets, remove `"identity": null` from the
+`mac` block in `package.json`, and add `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`
+and `APPLE_TEAM_ID` for notarization.
 
 ## License
 

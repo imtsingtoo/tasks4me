@@ -1,0 +1,70 @@
+name: Release
+
+# Tag a version and this builds the Mac app and attaches it to a GitHub Release.
+#   npm run release -- patch        (or minor / major)
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cache Electron download
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Check the tag matches package.json
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$PKG" ]; then
+            echo "::error::Tag v$TAG does not match package.json version $PKG"
+            exit 1
+          fi
+
+      # Unsigned on purpose: notarizing needs a paid Apple Developer ID.
+      # To sign later, add CSC_LINK + CSC_KEY_PASSWORD secrets and drop identity:null.
+      - name: Build
+        run: npx electron-builder --mac --publish never
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: |
+            dist/*.dmg
+            dist/*.zip
+          body: |
+            ## Install
+
+            Download the `.dmg` for your Mac — **arm64** for Apple Silicon (M1 and later),
+            **x64** for Intel — and drag Tasks to Applications.
+
+            This build is not signed by Apple, so the first launch needs one extra step:
+            **right-click the app → Open → Open**. After that it opens normally.
+
+            If macOS says the app is damaged, clear the quarantine flag:
+
+            ```
+            xattr -cr /Applications/Tasks.app
+            ```

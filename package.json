@@ -7,10 +7,14 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "pack": "electron-builder --mac --dir",
+    "dist": "electron-builder --mac --publish never",
+    "release": "bash scripts/release.sh"
   },
   "devDependencies": {
     "electron": "38.1.2",
+    "electron-builder": "^26.18.0",
     "jsdom": "^31.3.0"
   },
   "keywords": [
@@ -19,5 +23,67 @@
     "electron",
     "todo",
     "tasks"
-  ]
+  ],
+  "author": {
+    "name": "tsing"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tsing/tasks-for-mac.git"
+  },
+  "build": {
+    "appId": "com.tsing.tasks",
+    "productName": "Tasks",
+    "copyright": "Copyright \u00a9 2026 tsing",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!**/*.map"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": null,
+      "darkModeSupport": true,
+      "extendInfo": {
+        "LSUIElement": false
+      }
+    },
+    "dmg": {
+      "title": "${productName} ${version}",
+      "contents": [
+        {
+          "x": 140,
+          "y": 180
+        },
+        {
+          "x": 400,
+          "y": 180,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "publish": null
+  }
 }

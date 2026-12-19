@@ -859,6 +859,20 @@ el.dDue.addEventListener('change', () => {
 function applyRepeat(rule) {
   const t = findTask(state.selId);
   if (!t) return;
+
+  // Changing the schedule on one occurrence has to change them all, or the
+  // series splits and the reconciler sees two separate routines.
+  if (rec().parseRule(t.notes) && window.api.setSeriesRule) {
+    act(async () => {
+      await window.api.setSeriesRule(t.listId, t.id, rule);
+      if (rule && !dueDate(t)) {
+        await window.api.updateTask(t.listId, t.id, { due: `${todayStr()}T00:00:00.000Z` });
+      }
+      return { ok: true };
+    }, 'Could not set that repeat.');
+    return;
+  }
+
   const patch = { notes: rec().withRule(t.notes, rule) };
   // A repeat needs a date to count from, so start it today if there is none.
   if (rule && !dueDate(t)) patch.due = `${todayStr()}T00:00:00.000Z`;
@@ -904,9 +918,25 @@ el.dList.addEventListener('change', () => {
 el.dDelete.addEventListener('click', async () => {
   const t = findTask(state.selId);
   if (!t) return;
-  if (!window.confirm(`Delete “${t.title || 'this task'}”? This cannot be undone.`)) return;
+  const name = t.title || 'this task';
+
+  // A repeat is many Google tasks wearing one name, so deleting "it" has to
+  // take the whole series -- otherwise the reconciler just regenerates it.
+  const n = rec().parseRule(t.notes) && window.api.seriesCount
+    ? await window.api.seriesCount(t.listId, t.id)
+    : 0;
+  const ask = n > 1
+    ? `Delete all ${n} occurrences of “${name}”, including completed ones? This cannot be undone.`
+    : `Delete “${name}”? This cannot be undone.`;
+  if (!window.confirm(ask)) return;
+
   state.selId = null;
-  await act(() => window.api.deleteTask(t.listId, t.id), 'Could not delete that task.');
+  await act(
+    () => (n > 1
+      ? window.api.deleteSeries(t.listId, t.id)
+      : window.api.deleteTask(t.listId, t.id)),
+    'Could not delete that task.'
+  );
 });
 
 document.addEventListener('keydown', (e) => {

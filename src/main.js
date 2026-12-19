@@ -10,7 +10,7 @@ const { TasksClient } = require('./google/tasks');
 const { Store } = require('./store');
 const updater = require('./updater');
 const pkg = require('../package.json');
-const { parseRule, nextDueFrom, STEP_ONCE } = require('./recurrence');
+const { parseRule, withRule, nextDueFrom, STEP_ONCE } = require('./recurrence');
 
 const REPO_ROOT = path.join(__dirname, '..');
 const POLL_MS = 60_000;
@@ -382,6 +382,50 @@ function registerIpc() {
   ipcMain.handle('task:complete', (_e, listId, taskId, done) =>
     write(() => client.setCompleted(listId, taskId, done))
   );
+  /**
+   * Every occurrence of one repeat, in one list.
+   *
+   * A repeat is not a single Google task -- it is a line of them sharing a
+   * title and a rule, because the API has no recurrence of its own. So a
+   * change to "the task" has to mean a change to all of them, or the series
+   * splits in two and the reconciler starts treating it as two routines.
+   */
+  function seriesOf(listId, taskId) {
+    const list = cache?.lists.find((l) => l.id === listId);
+    const me = list?.tasks.find((t) => t.id === taskId);
+    if (!list || !me || me.parent || !parseRule(me.notes)) return [];
+    return list.tasks.filter((t) => !t.parent && t.title === me.title && parseRule(t.notes));
+  }
+
+  ipcMain.handle('task:seriesCount', (_e, listId, taskId) => seriesOf(listId, taskId).length);
+
+  ipcMain.handle('task:deleteSeries', async (_e, listId, taskId) => {
+    const all = seriesOf(listId, taskId);
+    if (!all.length) return write(() => client.deleteTask(listId, taskId));
+    return write(async () => {
+      for (const t of all) {
+        store.setMyDay(t.id, false);
+        store.setImportant(t.id, false);
+        // Children go with their parent; Google does not cascade.
+        for (const kid of (cache?.lists.find((l) => l.id === listId)?.tasks || [])
+          .filter((k) => k.parent === t.id)) {
+          await client.deleteTask(listId, kid.id).catch(() => {});
+        }
+        await client.deleteTask(listId, t.id);
+      }
+    });
+  });
+
+  ipcMain.handle('task:setSeriesRule', async (_e, listId, taskId, rule) => {
+    const all = seriesOf(listId, taskId);
+    const targets = all.length ? all : [{ id: taskId, notes: null }];
+    return write(async () => {
+      for (const t of targets) {
+        await client.updateTask(listId, t.id, { notes: withRule(t.notes, rule) });
+      }
+    });
+  });
+
   ipcMain.handle('task:delete', (_e, listId, taskId) => {
     store.setMyDay(taskId, false);
     store.setImportant(taskId, false);

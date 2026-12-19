@@ -34,6 +34,9 @@ contextBridge.exposeInMainWorld('api', {
   updateTask: (listId, taskId, patch) => invoke('task:update', listId, taskId, patch),
   setCompleted: (listId, taskId, done) => invoke('task:complete', listId, taskId, done),
   deleteTask: (listId, taskId) => invoke('task:delete', listId, taskId),
+  deleteSeries: (listId, taskId) => invoke('task:deleteSeries', listId, taskId),
+  seriesCount: (listId, taskId) => invoke('task:seriesCount', listId, taskId),
+  setSeriesRule: (listId, taskId, rule) => invoke('task:setSeriesRule', listId, taskId, rule),
   clearCompleted: (listId) => invoke('task:clearCompleted', listId),
 
   // my day (local)

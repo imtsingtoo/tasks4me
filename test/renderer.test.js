@@ -82,6 +82,9 @@ async function boot(initial) {
     updateTask: record('updateTask'),
     setCompleted: record('setCompleted'),
     deleteTask: record('deleteTask'),
+    deleteSeries: record('deleteSeries'),
+    setSeriesRule: record('setSeriesRule'),
+    seriesCount: async () => snap.seriesCount ?? 0,
     clearCompleted: record('clearCompleted'),
     setMyDay: record('setMyDay'),
     setImportant: record('setImportant'),
@@ -732,4 +735,93 @@ test('dragging a list onto itself changes nothing', async () => {
   fire(navs[0], 'drop');
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(calls.filter((c) => c.name === 'reorderLists').length, 0);
+});
+
+/* --------------------------------------------- a repeat is one series -- */
+
+const repeating = (extra = {}) =>
+  Object.assign(
+    snapshot({
+      lists: [
+        {
+          id: 'L1',
+          title: 'cook',
+          tasks: [
+            { id: 'r1', title: 'gym', status: 'needsAction', position: '001',
+              notes: '\u{1F501} daily', due: '2026-12-19T00:00:00.000Z' },
+            { id: 'p1', title: 'plain', status: 'needsAction', position: '002' },
+          ],
+        },
+      ],
+    }),
+    extra
+  );
+
+test('deleting one occurrence offers to delete the whole series', async () => {
+  const { win, calls } = await boot(repeating({ seriesCount: 4 }));
+  const asked = [];
+  win.confirm = (msg) => { asked.push(msg); return true; };
+
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  $$(win, '.task')[0].dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 20));
+  $(win, '#d-delete').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+
+  assert.match(asked[0], /all 4 occurrences/, 'the count is in the question');
+  assert.match(asked[0], /completed/, 'and it says completed ones go too');
+  assert.ok(calls.some((c) => c.name === 'deleteSeries'), 'deletes the series');
+  assert.ok(!calls.some((c) => c.name === 'deleteTask'), 'not just the one row');
+});
+
+test('a task with no repeat is deleted on its own', async () => {
+  const { win, calls } = await boot(repeating({ seriesCount: 0 }));
+  const asked = [];
+  win.confirm = (msg) => { asked.push(msg); return true; };
+
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  $$(win, '.task')[1].dispatchEvent(new win.Event('click')); // the plain one
+  await new Promise((r) => setTimeout(r, 20));
+  $(win, '#d-delete').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+
+  assert.doesNotMatch(asked[0], /occurrences/, 'no series wording');
+  assert.ok(calls.some((c) => c.name === 'deleteTask'));
+  assert.ok(!calls.some((c) => c.name === 'deleteSeries'));
+});
+
+test('changing the repeat propagates across the series', async () => {
+  const { win, calls } = await boot(repeating({ seriesCount: 3 }));
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  $$(win, '.task')[0].dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 20));
+
+  const sel = $(win, '#d-repeat');
+  sel.value = 'weekly';
+  sel.dispatchEvent(new win.Event('change'));
+  await new Promise((r) => setTimeout(r, 30));
+
+  const call = calls.find((c) => c.name === 'setSeriesRule');
+  assert.ok(call, 'the whole series is updated');
+  assert.deepEqual(call.args, ['L1', 'r1', 'weekly']);
+  assert.ok(!calls.some((c) => c.name === 'updateTask' && c.args[2] && c.args[2].notes),
+    'no lone-occurrence notes write');
+});
+
+test('picking custom days propagates across the series too', async () => {
+  const { win, calls } = await boot(repeating({ seriesCount: 3 }));
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  $$(win, '.task')[0].dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 20));
+
+  const sel = $(win, '#d-repeat');
+  sel.value = 'custom';
+  sel.dispatchEvent(new win.Event('change'));
+  await new Promise((r) => setTimeout(r, 20));
+  $$(win, '#d-days button')[3].dispatchEvent(new win.Event('click')); // toggle Wed
+  await new Promise((r) => setTimeout(r, 30));
+
+  const rules = calls.filter((c) => c.name === 'setSeriesRule').map((c) => c.args[2]);
+  assert.ok(rules.length >= 1, 'the series is updated');
+  assert.ok(rules.every((r) => r === null || /^days:/.test(r)), `got ${JSON.stringify(rules)}`);
 });

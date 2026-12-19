@@ -129,6 +129,17 @@ class Tasks:
         return self._call("POST", path, json=body)
 
 
+# Both services ship a default list, named differently: Microsoft calls it
+# "Tasks", Google calls it "My Tasks". Migrating by name alone creates a second
+# general list beside the one that is already there, and Google's default
+# cannot be deleted -- so map it onto the existing one instead.
+LIST_ALIASES = {"Tasks": "My Tasks"}
+
+
+def target_list_name(name):
+    return LIST_ALIASES.get(name, name)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="print the plan, change nothing")
@@ -144,7 +155,9 @@ def main():
 
     if args.dry_run:
         for l in source_lists:
-            print(f"  {l['name']}  ({len(l['tasks'])})")
+            tgt = target_list_name(l["name"])
+            alias = f"  ->  {tgt}" if tgt != l["name"] else ""
+            print(f"  {l['name']}{alias}  ({len(l['tasks'])})")
             for t in l["tasks"]:
                 due = f"  [due {t['due']}]" if t.get("due") else ""
                 rule = ""
@@ -161,7 +174,9 @@ def main():
     created = skipped = 0
 
     for l in source_lists:
-        name = l["name"]
+        name = target_list_name(l["name"])
+        if name != l["name"]:
+            print(f'{l["name"]}: using Google\'s default list "{name}"')
         if name in existing:
             list_id = existing[name]
             print(f"{name}: using existing list")

@@ -73,6 +73,10 @@ python migrate_to_google_tasks.py --dry-run   # see the plan
 python migrate_to_google_tasks.py             # run it
 ```
 
+Microsoft's default list is called "Tasks" and Google's is "My Tasks". They
+mean the same thing, so `LIST_ALIASES` maps one onto the other rather than
+leaving you with two general lists -- Google's default cannot be deleted.
+
 `todo_export.json` holds the exported lists. The script is **idempotent** —
 lists are matched by title and tasks already present are skipped, so re-running
 will not duplicate. It writes bottom-up because Google's API inserts each new

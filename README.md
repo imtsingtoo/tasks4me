@@ -1,6 +1,10 @@
-# tasks4me
+<p align="center">
+  <img src="build/logo/logo-120.png" width="120" alt="tasks4me">
+</p>
 
-A desktop client for **Google Tasks** on macOS, because Google never shipped one.
+<h1 align="center">tasks4me</h1>
+
+<p align="center">for <strong>Google Tasks</strong> on macOS, because Google never shipped one.</p>
 
 Google Tasks is the source of truth: everything you change here goes straight to the
 API, so it shows up on your phone. The look borrows the calm of the Google Tasks iOS
@@ -11,6 +15,32 @@ for what you're actually doing today, and a detail pane on the right.
 > Do, which is being retired on 30 June 2027.
 
 ![MIT](https://img.shields.io/badge/license-MIT-blue)
+
+## The mark
+
+An open **4** whose shoulder and crossbar are also a tick: one descent to a
+vertex, one long rise out of it. The stem is separate and lighter — it passes
+behind the tick with a knockout gap, so the strokes never meet, which is what
+lets the checkmark read on its own.
+
+Everything derives from the golden ratio:
+
+| | |
+|---|---|
+| mark height | `S / φ` |
+| mark width | `H / φ` |
+| crossbar | at `H / φ` |
+| stem | at `W / φ` |
+| tick stroke | `H / φ⁴` |
+| stem stroke | `tick / √φ` |
+| crossbar rise | `H / φ³·⁴` |
+| arm overshoot | `W / φ⁴` |
+| knockout gap | `H / φ⁶` |
+| tile corner | `S / φ³` |
+
+```bash
+python3 scripts/make-logo.py   # regenerates the icon and every logo size
+```
 
 ## Download
 

@@ -121,8 +121,12 @@ class Tasks:
             if not token:
                 return out
 
-    def insert(self, list_id, body):
-        return self._call("POST", f"/lists/{list_id}/tasks", json=body)
+    def insert(self, list_id, body, parent=None):
+        # Google takes the parent as a query parameter, not in the body.
+        path = f"/lists/{list_id}/tasks"
+        if parent:
+            path += f"?parent={parent}"
+        return self._call("POST", path, json=body)
 
 
 def main():
@@ -143,7 +147,12 @@ def main():
             print(f"  {l['name']}  ({len(l['tasks'])})")
             for t in l["tasks"]:
                 due = f"  [due {t['due']}]" if t.get("due") else ""
-                print(f"      - {t['title']}{due}")
+                rule = ""
+                for line in (t.get("notes") or "").split("\n"):
+                    if line.strip().startswith("\U0001F501"):
+                        rule = f"  [{line.strip()}]"
+                steps = f"  ({len(t['steps'])} steps)" if t.get("steps") else ""
+                print(f"      - {t['title']}{due}{rule}{steps}")
         print("\nDry run only. Re-run without --dry-run to apply.")
         return
 
@@ -172,10 +181,18 @@ def main():
                 body["notes"] = t["notes"]
             if t.get("due"):
                 body["due"] = f"{t['due']}T00:00:00.000Z"
-            api.insert(list_id, body)
+            parent = api.insert(list_id, body)
             created += 1
             print(f"    + {t['title']}")
             time.sleep(0.12)
+
+            # To Do checklist items become real Google subtasks, bottom-up for
+            # the same reason as above.
+            for step in reversed(t.get("steps") or []):
+                api.insert(list_id, {"title": step}, parent=parent["id"])
+                created += 1
+                print(f"        - {step}")
+                time.sleep(0.12)
 
     print(f"\nDone. {created} task(s) created, {skipped} already present.")
 

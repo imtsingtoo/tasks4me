@@ -1,21 +1,60 @@
 {
-  "_comment": "Open (notStarted) tasks exported from Microsoft To Do on 2026-12-18. Checklist items folded into notes.",
   "lists": [
     {
       "name": "Tasks",
       "tasks": [
-        { "title": "train models on other slides" }
+        {
+          "title": "train models on other slides"
+        },
+        {
+          "title": "Lab",
+          "notes": "- i have no idea what the code is doing.\n- I need to know how its running and the outputs\n- I don't even know the inputs",
+          "steps": [
+            "go over code and understand wtf is happening bro",
+            "figure out next step",
+            "look at to do list in obsidian and figure out next steps after that"
+          ]
+        },
+        {
+          "title": "start work day",
+          "due": "2026-12-18",
+          "notes": "Need to plan for the next day with what work to do.\nOnce i do this don't think about it.\nCreate concrete | actionable tasks to do the following day.\n🔁 weekdays",
+          "steps": [
+            "light candle",
+            "play music",
+            "put on headphones",
+            "create todos for tomorrow",
+            "pray"
+          ]
+        },
+        {
+          "title": "🧠 Synthesize → Obsidian",
+          "due": "2026-12-18",
+          "notes": "From calendar event on \"Event\" (primary) calendar, recurring Wed/Fri 8:00 PM.\n🔁 days:we,fr"
+        }
       ]
     },
     {
       "name": "Books",
       "tasks": [
-        { "title": "Knowing God" },
-        { "title": "The awe of God" },
-        { "title": "East of eden" },
-        { "title": "The road by cormack" },
-        { "title": "Frakenstein merry shelly" },
-        { "title": "The brothers karamazov" }
+        {
+          "title": "Knowing God"
+        },
+        {
+          "title": "The awe of God"
+        },
+        {
+          "title": "East of eden"
+        },
+        {
+          "title": "The road by cormack"
+        },
+        {
+          "title": "Frakenstein merry shelly"
+        },
+        {
+          "title": "The brothers karamazov"
+        }
       ]
     },
     {
@@ -23,39 +62,107 @@
       "tasks": [
         {
           "title": "Monday Night Prayer",
-          "notes": "Recurring Mondays 8:00 PM. Originally generated from your 'Event' calendar \u2014 you may not need this as a task in Google Tasks since the calendar event already exists.",
-          "due": "2026-12-21"
+          "due": "2026-12-21",
+          "notes": "From calendar event on \"Event\" (primary) calendar, recurring Mondays 8:00 PM.\n🔁 days:mo"
+        },
+        {
+          "title": "daily devotion 🧎🏾",
+          "due": "2026-12-18",
+          "notes": "From calendar event on \"Event\" (primary) calendar, recurring daily 7:00 AM.\n🔁 daily"
+        },
+        {
+          "title": "implement missions page",
+          "steps": [
+            "gather missions page",
+            "get email access to missions page",
+            "parse emails to get pictures and blurbs of all the missionaries"
+          ]
+        },
+        {
+          "title": "organise all the documents",
+          "steps": [
+            "gather statement of beliefs",
+            "gather financial documents",
+            "gather missions documents"
+          ]
+        },
+        {
+          "title": "📖 Devotion / Sermon Prep",
+          "due": "2026-12-24",
+          "notes": "Recurring from \"Event\" (primary) calendar.\n🔁 days:th"
         }
       ]
     },
     {
       "name": "cook",
       "tasks": [
-        { "title": "white pepper in vegetables before cooking (poet wash)" },
-        { "title": "make tempura" },
-        { "title": "siaopao asado (bbq)" },
-        { "title": "elevating pancit canton" },
-        { "title": "soba w/ egg drop soup", "notes": "- chicken thigh" },
-        { "title": "garlic noodles" },
-        { "title": "miso glazed brussel sprouts" }
+        {
+          "title": "white pepper in vegetables before cooking (poet wash)"
+        },
+        {
+          "title": "make tempura"
+        },
+        {
+          "title": "siaopao asado (bbq)"
+        },
+        {
+          "title": "elevating pancit canton"
+        },
+        {
+          "title": "soba w/ egg drop soup",
+          "notes": "- chicken thigh"
+        },
+        {
+          "title": "garlic noodles"
+        },
+        {
+          "title": "miso glazed brussel sprouts"
+        }
       ]
     },
     {
       "name": "draw",
       "tasks": [
-        { "title": "Wombat" },
-        { "title": "crow" },
-        { "title": "crab" },
-        { "title": "Duck" },
-        { "title": "Fox" },
-        { "title": "Rabbit" },
-        { "title": "Hyhena" },
-        { "title": "lamb" },
-        { "title": "Large fingerprint as a maze lol" },
-        { "title": "lying down on green pastures", "notes": "painting\nREST\n\nReference: sheep resting (Google Images search saved in the original task)" },
-        { "title": "draw pedro raccoon" },
-        { "title": "Cat mad in the hat" },
-        { "title": "Owl sleep" }
+        {
+          "title": "Wombat"
+        },
+        {
+          "title": "crow"
+        },
+        {
+          "title": "crab"
+        },
+        {
+          "title": "Duck"
+        },
+        {
+          "title": "Fox"
+        },
+        {
+          "title": "Rabbit"
+        },
+        {
+          "title": "Hyhena"
+        },
+        {
+          "title": "lamb"
+        },
+        {
+          "title": "Large fingerprint as a maze lol"
+        },
+        {
+          "title": "lying down on green pastures",
+          "notes": "painting\nREST\n\nReference: sheep resting (Google Images search saved in the original task)"
+        },
+        {
+          "title": "draw pedro raccoon"
+        },
+        {
+          "title": "Cat mad in the hat"
+        },
+        {
+          "title": "Owl sleep"
+        }
       ]
     },
     {
@@ -63,22 +170,81 @@
       "tasks": [
         {
           "title": "create a scrapbook frame for my japan trip",
-          "notes": "- pick pictures to use\n- use the pamphlet that, stamp out japan\n- use it as a background piece"
+          "steps": [
+            "pick pictures to use",
+            "use the pamphlet that, stamp out japan",
+            "use it as a background piece"
+          ]
+        },
+        {
+          "title": "gym 🏋",
+          "due": "2026-12-18",
+          "notes": "From calendar event on \"Home\" calendar, recurring Mon-Sat 5:35 AM.\n🔁 days:mo,tu,we,th,fr,sa"
+        },
+        {
+          "title": "wake up + pray",
+          "due": "2026-12-18",
+          "notes": "From calendar event on \"Home\" calendar, recurring daily 5:30 AM.\n🔁 daily"
+        },
+        {
+          "title": "write out my random blessings that God provided"
+        },
+        {
+          "title": "grieving pastor bert"
+        },
+        {
+          "title": "Rent Payment Reminder",
+          "due": "2027-02-01",
+          "notes": "From calendar event on \"Home\" calendar. Recurs monthly on the 1st.\n🔁 monthly"
+        },
+        {
+          "title": "🪞 Reflect",
+          "due": "2026-12-20",
+          "notes": "Recurring from \"Event\" (primary) calendar, Sundays 8:00 AM.\n🔁 days:su"
+        },
+        {
+          "title": "stretch",
+          "due": "2026-12-18",
+          "notes": "🔁 daily"
+        },
+        {
+          "title": "Figure out what to work on for the week",
+          "due": "2026-12-20",
+          "notes": "🔁 days:su"
         }
       ]
     },
     {
       "name": "movies",
       "tasks": [
-        { "title": "tuner" },
-        { "title": "La la land" },
-        { "title": "Casablanca" },
-        { "title": "Waves", "notes": "Watch seriously" },
-        { "title": "The man who knew infinity" },
-        { "title": "Hacksaw ridge" },
-        { "title": "Tinder swindler" },
-        { "title": "harry potter series" },
-        { "title": "twilight 3" }
+        {
+          "title": "tuner"
+        },
+        {
+          "title": "La la land"
+        },
+        {
+          "title": "Casablanca"
+        },
+        {
+          "title": "Waves",
+          "notes": "Watch seriously"
+        },
+        {
+          "title": "The man who knew infinity"
+        },
+        {
+          "title": "Hacksaw ridge"
+        },
+        {
+          "title": "Tinder swindler"
+        },
+        {
+          "title": "harry potter series"
+        },
+        {
+          "title": "twilight 3"
+        }
       ]
     },
     {
@@ -86,36 +252,190 @@
       "tasks": [
         {
           "title": "research lab + study",
-          "notes": "Recurring weekdays 9:00 AM. Originally generated from your 'Class' calendar \u2014 the calendar event already covers this.",
-          "due": "2026-12-18"
+          "due": "2026-12-18",
+          "notes": "From calendar event on \"Class\" calendar, recurring weekdays 9:00 AM.\n🔁 weekdays"
+        },
+        {
+          "title": "CDSBF 528",
+          "due": "2026-12-18",
+          "notes": "From calendar event on \"Class\" calendar, recurring Wed/Fri (Genomic Data Analysis).\n🔁 days:we,fr"
+        },
+        {
+          "title": "📄 Machine Super Intelligence",
+          "notes": "https://30papers.com/papers/machine-super-intelligence\nShane Legg's PhD thesis."
+        },
+        {
+          "title": "📄 Variational Lossy Autoencoder",
+          "notes": "https://30papers.com/papers/variational-lossy-autoencoder\nChen/Kingma et al."
+        },
+        {
+          "title": "📄 Kolmogorov Complexity",
+          "notes": "https://30papers.com/papers/kolmogorov-complexity\nCover & Thomas textbook chapter."
+        },
+        {
+          "title": "📄 Quantifying the Rise and Fall of Complexity in Closed Systems: The Coffee Automaton",
+          "notes": "https://30papers.com/papers/coffee-automaton\nAaronson/Carroll/Ouellette."
+        },
+        {
+          "title": "📄 The First Law of Complexodynamics",
+          "notes": "https://30papers.com/papers/first-law-of-complexodynamics\nScott Aaronson essay."
+        },
+        {
+          "title": "📄 A Tutorial Introduction to the Minimum Description Length Principle",
+          "notes": "https://30papers.com/papers/mdl-principle-tutorial\nGrünwald."
+        },
+        {
+          "title": "📄 Keeping Neural Networks Simple by Minimizing the Description Length of the Weights",
+          "notes": "https://30papers.com/papers/keeping-neural-networks-simple\nHinton/van Camp."
+        },
+        {
+          "title": "📄 GPipe: Efficient Training of Giant Neural Networks using Pipeline Parallelism",
+          "notes": "https://30papers.com/papers/gpipe\nHuang/Cheng et al."
+        },
+        {
+          "title": "📄 Scaling Laws for Neural Language Models",
+          "notes": "https://30papers.com/papers/scaling-laws\nKaplan/McCandlish et al."
+        },
+        {
+          "title": "📄 Neural Message Passing for Quantum Chemistry",
+          "notes": "https://30papers.com/papers/neural-message-passing\nGilmer et al. Unifies graph neural networks under message passing."
+        },
+        {
+          "title": "📄 Relational Recurrent Neural Networks",
+          "notes": "https://30papers.com/papers/relational-recurrent-networks\nSantoro/Faulkner et al."
+        },
+        {
+          "title": "📄 A Simple Neural Network Module for Relational Reasoning",
+          "notes": "https://30papers.com/papers/relational-reasoning\nSantoro et al. Relation networks."
+        },
+        {
+          "title": "📄 Neural Turing Machines",
+          "notes": "https://30papers.com/papers/neural-turing-machines\nGraves/Wayne/Danihelka."
+        },
+        {
+          "title": "📄 The Annotated Transformer",
+          "notes": "https://30papers.com/papers/annotated-transformer\nSasha Rush et al. Line-by-line runnable Transformer implementation."
+        },
+        {
+          "title": "📄 Attention Is All You Need (Transformer)",
+          "notes": "https://30papers.com/papers/attention-is-all-you-need\nVaswani et al. Underpins almost every modern LLM."
+        },
+        {
+          "title": "📄 Pointer Networks",
+          "notes": "https://30papers.com/papers/pointer-networks\nVinyals/Fortunato/Jaitly."
+        },
+        {
+          "title": "📄 Neural Machine Translation by Jointly Learning to Align and Translate",
+          "notes": "https://30papers.com/papers/neural-machine-translation\nBahdanau/Cho/Bengio. Introduces the attention mechanism."
+        },
+        {
+          "title": "📄 Order Matters: Sequence to Sequence for Sets",
+          "notes": "https://30papers.com/papers/order-matters\nVinyals/Bengio/Kudlur."
+        },
+        {
+          "title": "📄 Deep Speech 2: End-to-End Speech Recognition",
+          "notes": "https://30papers.com/papers/deep-speech-2\nAmodei et al. End-to-end speech recognition in English and Mandarin."
+        },
+        {
+          "title": "📄 Recurrent Neural Network Regularization",
+          "notes": "https://30papers.com/papers/rnn-regularization\nZaremba/Sutskever/Vinyals. Correct dropout for LSTMs."
+        },
+        {
+          "title": "📄 Identity Mappings in Deep Residual Networks",
+          "notes": "https://30papers.com/papers/identity-mappings-resnets\nHe/Zhang/Ren/Sun. ResNet follow-up on why identity shortcuts work."
+        },
+        {
+          "title": "📄 Multi-Scale Context Aggregation by Dilated Convolutions",
+          "notes": "https://30papers.com/papers/dilated-convolutions\nYu & Koltun. Dilated convolutions expand receptive field without losing resolution."
+        },
+        {
+          "title": "📄 Deep Residual Learning for Image Recognition (ResNet)",
+          "notes": "https://30papers.com/papers/deep-residual-learning\nHe/Zhang/Ren/Sun. Introduces residual connections for very deep networks."
+        },
+        {
+          "title": "📄 ImageNet Classification with Deep Convolutional Neural Networks (AlexNet)",
+          "notes": "https://30papers.com/papers/alexnet\nKrizhevsky/Sutskever/Hinton. Won ImageNet, kicked off the modern deep learning era."
+        },
+        {
+          "title": "📄 Understanding LSTM Networks",
+          "notes": "https://30papers.com/papers/understanding-lstms\nOlah's visual explainer of how LSTM gates carry information."
+        },
+        {
+          "title": "📄 The Unreasonable Effectiveness of Recurrent Neural Networks",
+          "notes": "https://30papers.com/papers/unreasonable-effectiveness-of-rnns\nKarpathy blog post training character-level RNNs to generate text."
+        },
+        {
+          "title": "📄 CS231n: Convolutional Neural Networks for Visual Recognition",
+          "notes": "https://30papers.com/papers/cs231n\nKarpathy/Fei-Fei Li course notes on CNNs from first principles."
+        },
+        {
+          "title": "Research Lab",
+          "due": "2026-12-18",
+          "notes": "Recurring from \"Class\" calendar, weekdays 9:00 AM.\n🔁 weekdays",
+          "steps": [
+            "figure out what im workingn tomorrroow"
+          ]
         }
       ]
     },
     {
       "name": "shows",
       "tasks": [
-        { "title": "one piece?" },
-        { "title": "the last of us" },
-        { "title": "Handsmaid tale" },
-        { "title": "Full metal alchemist" }
+        {
+          "title": "one piece?"
+        },
+        {
+          "title": "the last of us"
+        },
+        {
+          "title": "Handsmaid tale"
+        },
+        {
+          "title": "Full metal alchemist"
+        }
       ]
     },
     {
       "name": "songs 2 learn",
       "tasks": [
-        { "title": "Hosanna" },
-        { "title": "Days!" },
-        { "title": "Olivia dean dive" },
-        { "title": "Lead me to the xros" },
-        { "title": "Move your Heart" },
-        { "title": "What a God" },
-        { "title": "Holy Forever" },
-        { "title": "goodness of God bethel" }
+        {
+          "title": "Hosanna"
+        },
+        {
+          "title": "Days!"
+        },
+        {
+          "title": "Olivia dean dive"
+        },
+        {
+          "title": "Lead me to the xros"
+        },
+        {
+          "title": "Move your Heart"
+        },
+        {
+          "title": "What a God"
+        },
+        {
+          "title": "Holy Forever"
+        },
+        {
+          "title": "goodness of God bethel"
+        }
       ]
     },
     {
       "name": "Work",
-      "tasks": []
+      "tasks": [
+        {
+          "title": "SWE Work",
+          "due": "2026-12-18",
+          "notes": "Recurring from \"Job\" calendar, weekdays 1:30 PM.\n🔁 weekdays"
+        },
+        {
+          "title": "do CATS"
+        }
+      ]
     }
   ]
 }

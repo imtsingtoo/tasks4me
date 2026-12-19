@@ -8,8 +8,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "pack": "electron-builder --mac --dir",
-    "dist": "electron-builder --mac --publish never",
+    "pack": "node scripts/write-credentials.js && electron-builder --mac --dir",
+    "dist": "node scripts/write-credentials.js && electron-builder --mac --publish never",
     "release": "bash scripts/release.sh"
   },
   "devDependencies": {
@@ -34,7 +34,7 @@
   "build": {
     "appId": "com.imtsingtoo.tasks4me",
     "productName": "tasks4me",
-    "copyright": "Copyright © 2026 imtsingtoo",
+    "copyright": "Copyright \u00a9 2026 imtsingtoo",
     "directories": {
       "buildResources": "build",
       "output": "dist"

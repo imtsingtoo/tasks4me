@@ -165,6 +165,31 @@ async function refresh({ push = true } = {}) {
   }
 }
 
+/** Fetch the Google avatar once and keep it next to the token. */
+async function cachedAvatar(url) {
+  if (!url) return null;
+  const file = path.join(app.getPath('userData'), 'avatar.json');
+  try {
+    const hit = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (hit.src === url && hit.dataUrl) return hit.dataUrl;
+  } catch {
+    /* no cache yet */
+  }
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const type = res.headers.get('content-type') || 'image/jpeg';
+    if (!type.startsWith('image/')) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 512 * 1024) return null;
+    const dataUrl = `data:${type};base64,${buf.toString('base64')}`;
+    fs.writeFileSync(file, JSON.stringify({ src: url, dataUrl }), { mode: 0o600 });
+    return dataUrl;
+  } catch {
+    return null; // an avatar is decoration; never let it break sign-in
+  }
+}
+
 function startPolling() {
   stopPolling();
   pollTimer = setInterval(() => refresh(), POLL_MS);
@@ -239,6 +264,16 @@ function registerIpc() {
 
   // A fixed URL, not one the renderer supplies: the renderer must never be
   // able to ask the main process to open an arbitrary link.
+  // The avatar is fetched once here and cached as a data URL, rather than
+  // letting the renderer load it from googleusercontent on every launch. That
+  // keeps the renderer's CSP at img-src 'self' data:, makes the header work
+  // offline, and means opening the app is not a request to Google's CDN.
+  ipcMain.handle('auth:profile', async () => {
+    const p = auth?.profile;
+    if (!p) return null;
+    return { email: p.email, name: p.name, avatar: await cachedAvatar(p.picture) };
+  });
+
   ipcMain.handle('app:openPermissions', () => {
     shell.openExternal('https://myaccount.google.com/permissions');
     return { ok: true };
@@ -246,6 +281,11 @@ function registerIpc() {
 
   ipcMain.handle('auth:signOut', () => {
     auth.signOut();
+    try {
+      fs.unlinkSync(path.join(app.getPath('userData'), 'avatar.json'));
+    } catch {
+      /* nothing cached */
+    }
     stopPolling();
     cache = null;
     return { ok: true };

@@ -15,6 +15,8 @@ const el = {
   toggleCompleted: $('toggle-completed'),
   account: $('account'), accountMenu: $('account-menu'),
   manageAccess: $('manage-access'), signOutBtn: $('sign-out'),
+  accountAvatar: $('account-avatar'), accountGlyph: $('account-glyph'),
+  accountHead: $('account-head'),
   addForm: $('add-form'), addInput: $('add-input'), addSelect: $('add-list-select'),
   tasks: $('tasks'), empty: $('empty'),
   detail: $('detail'), dCheck: $('d-check'), dTitle: $('d-title'), dStar: $('d-star'),
@@ -781,10 +783,32 @@ async function showApp() {
   const saved = await window.api.getPref('sortBy');
   if (saved) { state.sort = saved; el.sort.value = saved; }
   await reload(true);
+  loadProfile();
   el.addInput.focus();
 }
 
 /* ------------------------------------------------------------ account -- */
+
+/** Show who is signed in, if the token is new enough to say. */
+async function loadProfile() {
+  if (!window.api.profile) return;
+  let p = null;
+  try {
+    p = await window.api.profile();
+  } catch {
+    return; // decoration only
+  }
+  if (!p) return;
+  if (p.email && el.accountHead) {
+    el.accountHead.textContent = p.email;
+    el.account.title = p.name ? `${p.name} — ${p.email}` : p.email;
+  }
+  if (p.avatar && el.accountAvatar) {
+    el.accountAvatar.src = p.avatar;
+    el.accountAvatar.hidden = false;
+    if (el.accountGlyph) el.accountGlyph.setAttribute('hidden', '');
+  }
+}
 
 function closeAccountMenu() {
   if (!el.accountMenu) return;
@@ -799,6 +823,9 @@ function showSignin() {
   if (el.signinHint) el.signinHint.hidden = true;
   el.signinBtn.disabled = false;
   el.signinBtn.textContent = 'Sign in with Google';
+  if (el.accountAvatar) { el.accountAvatar.hidden = true; el.accountAvatar.removeAttribute('src'); }
+  if (el.accountGlyph) el.accountGlyph.removeAttribute('hidden');
+  if (el.accountHead) el.accountHead.textContent = 'Signed in to Google Tasks';
 }
 
 if (el.account) {

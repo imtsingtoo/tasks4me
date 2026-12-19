@@ -69,6 +69,7 @@ async function boot(initial) {
     chooseCredentials: record('chooseCredentials'),
     signOut: record('signOut'),
     openPermissions: record('openPermissions'),
+    profile: async () => snap.profile ?? null,
     snapshot: async () => snap,
     createList: record('createList'),
     renameList: record('renameList'),
@@ -601,4 +602,26 @@ test('signing out returns to the sign-in screen', async () => {
   assert.equal($(win, '#signin').hidden, false, 'sign-in screen comes back');
   assert.equal($(win, '#app').hidden, true, 'the task UI is hidden');
   assert.equal($(win, '#signin-btn').textContent, 'Sign in with Google', 'button is reset');
+});
+
+test('the account button shows the Google avatar and email', async () => {
+  const { win } = await boot(
+    Object.assign(snapshot(), {
+      profile: { email: 'you@example.com', name: 'You', avatar: 'data:image/png;base64,iVBORw0KGgo=' },
+    })
+  );
+  await new Promise((r) => setTimeout(r, 20));
+  const img = $(win, '#account-avatar');
+  assert.equal(img.hidden, false, 'avatar should be shown');
+  assert.match(img.getAttribute('src'), /^data:image\//, 'avatar is a data URL, never a remote one');
+  assert.ok($(win, '#account-glyph').hasAttribute('hidden'), 'fallback glyph hides');
+  assert.equal($(win, '#account-head').textContent, 'you@example.com');
+});
+
+test('an older token with no profile keeps the fallback glyph', async () => {
+  const { win } = await boot();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal($(win, '#account-avatar').hidden, true, 'no avatar without a profile');
+  assert.ok(!$(win, '#account-glyph').hasAttribute('hidden'), 'glyph stays visible');
+  assert.equal($(win, '#account-head').textContent, 'Signed in to Google Tasks');
 });

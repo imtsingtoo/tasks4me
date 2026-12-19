@@ -10,7 +10,32 @@ const crypto = require('crypto');
 
 const BUNDLED = path.join(__dirname, 'bundled-credentials.json');
 
-const SCOPE = 'https://www.googleapis.com/auth/tasks';
+const SCOPE = 'openid email profile https://www.googleapis.com/auth/tasks';
+
+/**
+ * Pull name, email and avatar out of the id_token.
+ *
+ * The signature is deliberately not checked. Google's own guidance allows
+ * skipping verification when the token comes straight back from their token
+ * endpoint over TLS, as it does here -- there is no third party in between who
+ * could have substituted it. Anything read out of this is used for display
+ * only; nothing is authorised on the strength of it.
+ */
+function decodeIdToken(idToken) {
+  if (typeof idToken !== 'string') return null;
+  const part = idToken.split('.')[1];
+  if (!part) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+    return {
+      email: claims.email || null,
+      name: claims.name || null,
+      picture: claims.picture || null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 const b64url = (buf) =>
   buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -131,6 +156,11 @@ class Auth {
     fs.writeFileSync(this.tokenPath, JSON.stringify(this.tokens, null, 2), { mode: 0o600 });
   }
 
+  /** Display-only identity from the last sign-in, or null on an older token. */
+  get profile() {
+    return (this.tokens && this.tokens.profile) || null;
+  }
+
   signOut() {
     this.tokens = null;
     try {
@@ -170,7 +200,11 @@ class Auth {
           'https://myaccount.google.com/permissions and sign in again.'
       );
     }
-    this.tokens = { ...tok, expires_at: Date.now() + (tok.expires_in - 60) * 1000 };
+    this.tokens = {
+      ...tok,
+      expires_at: Date.now() + (tok.expires_in - 60) * 1000,
+      profile: decodeIdToken(tok.id_token),
+    };
     this.save();
   }
 
@@ -288,4 +322,7 @@ class Auth {
   }
 }
 
-module.exports = { Auth, loadClient, findClientSecret, describeClientProblem, makePkce, BUNDLED, SCOPE };
+module.exports = {
+  Auth, loadClient, findClientSecret, describeClientProblem,
+  makePkce, decodeIdToken, BUNDLED, SCOPE,
+};

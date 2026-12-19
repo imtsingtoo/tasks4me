@@ -71,14 +71,15 @@
         <div class="account-wrap">
           <button id="account" class="account" title="Account"
                   aria-haspopup="menu" aria-expanded="false" aria-label="Account">
-            <svg viewBox="0 0 16 16" width="15" height="15" fill="none"
+            <img id="account-avatar" class="avatar" alt="" hidden>
+            <svg id="account-glyph" viewBox="0 0 16 16" width="15" height="15" fill="none"
                  stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
               <circle cx="8" cy="5.5" r="2.75"/>
               <path d="M2.75 14c.8-2.8 2.7-4.2 5.25-4.2s4.45 1.4 5.25 4.2"/>
             </svg>
           </button>
           <div id="account-menu" class="account-menu" role="menu" hidden>
-            <p class="account-head">Signed in to Google Tasks</p>
+            <p id="account-head" class="account-head">Signed in to Google Tasks</p>
             <button id="manage-access" class="menu-item" role="menuitem">Manage access…</button>
             <button id="sign-out" class="menu-item danger-text" role="menuitem">Sign out</button>
           </div>

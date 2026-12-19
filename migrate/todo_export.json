@@ -375,6 +375,50 @@
           "steps": [
             "figure out what im workingn tomorrroow"
           ]
+        },
+        {
+          "title": "📄 Netflix: Automating Chaos Experiments in Production",
+          "notes": "https://arxiv.org/abs/1905.04648\nBasiri et al., ICSE-SEIP 2019. The ChAP platform: how an experiment is generated, how blast radius is held to a fraction of traffic, the abort conditions, and the canary analysis that decides the result. Earlier companion paper: https://arxiv.org/abs/1702.05849"
+        },
+        {
+          "title": "📄 Google SRE Book",
+          "notes": "https://sre.google/sre-book/table-of-contents/\nFree online. Read Ch.4 SLOs, Ch.5 Toil, Ch.6 Monitoring, Ch.20-21 load balancing and overload. Skip the org chapters."
+        },
+        {
+          "title": "📄 Stripe: Idempotency and API versioning",
+          "notes": "https://stripe.com/blog/idempotency\nhttps://stripe.com/blog/api-versioning\nBrandur Leach. Idempotency keys for safe retries, and date-based rolling versions kept compatible since 2011."
+        },
+        {
+          "title": "📄 Cloudflare: 18 Nov 2025 outage, and whether the fix held",
+          "notes": "https://blog.cloudflare.com/18-november-2025-outage/\nhttps://blog.cloudflare.com/code-orange-fail-small-complete/\nAll post-mortems: https://blog.cloudflare.com/tag/post-mortem\nThe outage, then the follow-up on the resilience work it triggered - the second link is the 'did the fix hold' half."
+        },
+        {
+          "title": "📄 Discord: How Discord Stores Trillions of Messages",
+          "notes": "https://discord.com/blog/how-discord-stores-trillions-of-messages\nCassandra to ScyllaDB with no downtime: dual writes, throttled backfill, cutover, and keeping the old store read-only as the rollback card."
+        },
+        {
+          "title": "📄 Figma: How Figma's databases team lived to tell the scale",
+          "notes": "https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/\nSammy Steele. 100x in four years on RDS Postgres: vertical scaling, then replicas and PgBouncer, then vertical partitioning, then horizontal sharding behind their own DBProxy. Where each stopped paying."
+        },
+        {
+          "title": "📄 Shopify: Deconstructing the Monolith",
+          "notes": "https://shopify.engineering/deconstructing-monolith-designing-software-maximizes-developer-productivity\nFollow-up, what actually changed: https://shopify.engineering/shopify-monolith\n2.8M lines of Ruby. Why not microservices, and where the component boundary sits."
+        },
+        {
+          "title": "📄 WhatsApp: That's 'Billion' with a 'B'",
+          "notes": "https://www.infoq.com/presentations/whatsapp-scalability\n2012 slides: https://www.erlang-factory.com/upload/presentations/558/efsf2012-whatsapp-scaling.pdf\nRick Reed, Erlang Factory. 2M connections a server on Erlang/FreeBSD with a tiny team - mostly a list of what they chose not to build."
+        },
+        {
+          "title": "📄 Zerodha: Scaling with common sense",
+          "notes": "https://zerodha.tech/blog/scaling-with-common-sense/\nhttps://zerodha.tech/blog/being-future-ready-with-common-sense/\nIndia's largest broker on a 30-person team. Boring, self-hosted, open source, and why that wins when the bill is real."
+        },
+        {
+          "title": "📄 37signals: Why we're leaving the cloud",
+          "notes": "https://world.hey.com/dhh/why-we-re-leaving-the-cloud-654b47e0\nThe numbers afterwards: https://world.hey.com/dhh/our-cloud-exit-savings-will-now-top-ten-million-over-five-years-c7d9b5bd\nDHH. The original argument, then the receipts - $700k of Dell hardware recouped inside a year."
+        },
+        {
+          "title": "📄 Latency Numbers Every Programmer Should Know",
+          "notes": "https://colin-scott.github.io/personal_website/research/interactive_latency.html\nOriginal list: https://gist.github.com/jboner/2841832\nJeff Dean's numbers, the interactive version scaled by year. What changes about your design at each order of magnitude."
         }
       ]
     },

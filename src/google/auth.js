@@ -10,7 +10,8 @@ const crypto = require('crypto');
 
 const BUNDLED = path.join(__dirname, 'bundled-credentials.json');
 
-const SCOPE = 'openid email profile https://www.googleapis.com/auth/tasks';
+const TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks';
+const SCOPE = `openid email profile ${TASKS_SCOPE}`;
 
 /**
  * Pull name, email and avatar out of the id_token.
@@ -194,6 +195,21 @@ class Auth {
     if (!res.ok) throw new Error(`Token exchange failed (${res.status}): ${await res.text()}`);
 
     const tok = await res.json();
+
+    // Asking for the sign-in scopes alongside tasks puts tasks behind its own
+    // checkbox on Google's granular consent screen, and clicking through
+    // without ticking it grants sign-in but no access to any task. Catch that
+    // here: a token with no tasks scope is worthless to this app, so refuse it
+    // rather than store it and let a 403 surface later as
+    // "Request had insufficient authentication scopes".
+    const granted = String(tok.scope || '').split(' ');
+    if (!granted.includes(TASKS_SCOPE)) {
+      throw new Error(
+        'You did not grant access to your tasks. Sign in again and tick the ' +
+          'Google Tasks checkbox on the permissions screen.'
+      );
+    }
+
     if (!tok.refresh_token) {
       throw new Error(
         'Google did not return a refresh token. Revoke this app at ' +
@@ -324,5 +340,5 @@ class Auth {
 
 module.exports = {
   Auth, loadClient, findClientSecret, describeClientProblem,
-  makePkce, decodeIdToken, BUNDLED, SCOPE,
+  makePkce, decodeIdToken, BUNDLED, SCOPE, TASKS_SCOPE,
 };

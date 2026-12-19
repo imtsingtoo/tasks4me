@@ -5,7 +5,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { findClientSecret, describeClientProblem, makePkce } = require('../src/google/auth.js');
+const {
+  Auth, findClientSecret, describeClientProblem, makePkce,
+} = require('../src/google/auth.js');
 
 const tmpdir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'auth-'));
 const desktopClient = {
@@ -72,4 +74,32 @@ test('accepts a proper desktop client', () => {
   const f = path.join(d, 'credentials.json');
   fs.writeFileSync(f, JSON.stringify(desktopClient));
   assert.equal(describeClientProblem(f), null);
+});
+
+test('a consent that skips the tasks checkbox is refused, not stored', async () => {
+  const dir = tmpdir();
+  const tokenPath = path.join(dir, 'token.json');
+  fs.writeFileSync(path.join(dir, 'credentials.json'), JSON.stringify(desktopClient));
+
+  const auth = new Auth([dir], tokenPath, () => {});
+  // Google replies with the sign-in scopes only -- the user left Tasks unticked.
+  auth._awaitCode = async () => ({ code: 'c', redirectUri: 'http://127.0.0.1:1' });
+  const realFetch = global.fetch;
+  global.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        access_token: 'a',
+        refresh_token: 'r',
+        expires_in: 3600,
+        scope: 'openid email profile',
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  try {
+    await assert.rejects(() => auth.signIn(), /tick the Google Tasks checkbox/);
+    assert.equal(fs.existsSync(tokenPath), false, 'a useless token must not be saved');
+    assert.equal(auth.signedIn, false);
+  } finally {
+    global.fetch = realFetch;
+  }
 });

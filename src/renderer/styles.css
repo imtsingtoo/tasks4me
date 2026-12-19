@@ -54,20 +54,57 @@ button { cursor: pointer; border: 0; background: none; }
 
 /* ----------------------------------------------------------- sign in ---- */
 
-.signin { height: 100%; display: grid; place-items: center; -webkit-app-region: drag; }
+/* The sign-in screen is the icon, full bleed: same ground, so the tile
+   dissolves into the page and only the mark is left standing on it. */
+.signin {
+  height: 100%; display: grid; place-items: center;
+  -webkit-app-region: drag;
+  background: #28496b; color: #eff1f3;
+}
 .signin-card { text-align: center; max-width: 330px; -webkit-app-region: no-drag; padding: 0 24px; }
 .mark {
-  width: 54px; height: 54px; margin: 0 auto 18px;
-  border-radius: 12px; background: #28496b;
-  position: relative;
+  width: 150px; height: 150px; margin: 0 auto 26px;
+  display: grid; place-items: center;
 }
-.mark::after {
-  content: ""; position: absolute; inset: 0;
-  background: no-repeat center/38px 38px
-    url("data:image/svg+xml;charset=utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'><path stroke='%23EFF1F3' stroke-width='2.16' d='M9.34 9.68 L12.00 13.75 Q13.50 8.57 18.23 6.00'/><circle cx='12.00' cy='17.44' r='1.41' fill='%23D8B4A0'/></svg>");
+.mark-svg { width: 100%; height: 100%; overflow: visible; }
+
+/* The dot lands first, then the tick drops onto it and squashes.
+   Pivot is the tick's own vertex -- 30% 100% of its bounding box -- so it
+   compresses down onto the dot rather than shrinking toward its middle.
+   The dot only fades up -- no bounce -- so the two entrances stay distinct. */
+.mark-dot {
+  transform-box: fill-box; transform-origin: center;
+  animation: mark-dot 650ms cubic-bezier(0.33, 0, 0.2, 1) 120ms both;
 }
-.signin h1 { font-size: 22px; margin: 0 0 8px; letter-spacing: -0.2px; }
-.signin p { color: var(--text-dim); line-height: 1.5; margin: 0 0 20px; }
+.mark-tick {
+  transform-box: fill-box; transform-origin: 30% 100%;
+  animation: mark-tick 1250ms cubic-bezier(0.3, 0.85, 0.35, 1) 850ms both;
+}
+
+@keyframes mark-dot {
+  from { opacity: 0; transform: scale(0.84); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes mark-tick {
+  0%   { opacity: 0; transform: translateY(-6px) scale(0.88, 1.26); }
+  34%  { opacity: 1; }
+  44%  { transform: translateY(0) scale(0.94, 1.14); }
+  60%  { transform: translateY(0) scale(1.40, 0.58); }
+  76%  { transform: translateY(0) scale(0.89, 1.15); }
+  87%  { transform: translateY(0) scale(1.07, 0.95); }
+  94%  { transform: translateY(0) scale(0.98, 1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark-dot, .mark-tick { animation: none; }
+}
+.signin h1 { font-size: 30px; margin: 0 0 10px; letter-spacing: -0.4px; }
+.signin p { color: rgba(239, 241, 243, 0.68); line-height: 1.55; margin: 0 0 24px; }
+.signin .primary { background: #d8b4a0; color: #28496b; padding: 9px 22px; }
+.signin .ghost { color: rgba(239, 241, 243, 0.72); }
+.signin .ghost:hover { background: rgba(255, 255, 255, 0.1); color: #eff1f3; }
+.signin .setup-note { color: rgba(239, 241, 243, 0.62); }
+.signin .error { color: #ffb4a8; }
 .primary {
   background: var(--accent); color: #fff; padding: 8px 18px;
   border-radius: var(--radius); font-weight: 500;

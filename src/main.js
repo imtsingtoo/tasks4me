@@ -216,6 +216,14 @@ function registerIpc() {
   ipcMain.handle('auth:signIn', async () => {
     try {
       await auth.signIn();
+      // Sign-in happens in the browser because Google requires it to, so the
+      // app brings itself back rather than leaving the user to find it.
+      if (win && !win.isDestroyed()) {
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+      }
+      if (process.platform === 'darwin') app.focus({ steal: true });
       client = new TasksClient(() => auth.accessToken());
       startPolling();
       await refresh();

@@ -7,6 +7,7 @@ const rec = () => window.api.rec;
 const el = {
   signin: $('signin'), signinBtn: $('signin-btn'), signinError: $('signin-error'),
   needsClient: $('needs-client'), chooseCreds: $('choose-creds'),
+  signinHint: $('signin-hint'),
   app: $('app'), search: $('search'), smart: $('smart'), lists: $('lists'),
   addList: $('add-list'), sync: $('sync'),
   title: $('view-title'), sub: $('view-sub'), sort: $('sort'),
@@ -565,9 +566,11 @@ el.signinBtn.addEventListener('click', async () => {
   el.signinBtn.disabled = true;
   el.signinBtn.textContent = 'Waiting for Google…';
   el.signinError.hidden = true;
+  if (el.signinHint) el.signinHint.hidden = false;
   const res = await window.api.signIn();
   el.signinBtn.disabled = false;
   el.signinBtn.textContent = 'Sign in with Google';
+  if (el.signinHint) el.signinHint.hidden = true;
   if (res.ok) {
     await showApp();
     return;

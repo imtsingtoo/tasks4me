@@ -182,26 +182,37 @@ class Auth {
           res.writeHead(404).end();
           return;
         }
-        const reply = (msg) => {
+        // The tab Google hands back is the last thing the user sees before
+        // returning, so it is dressed as the app rather than left blank. The
+        // flow has to run in a real browser -- Google blocks OAuth in embedded
+        // webviews -- but the handoff does not have to look like an accident.
+        const reply = (title, sub) => {
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
           res.end(
-            `<!doctype html><meta charset="utf-8"><title>Tasks</title>` +
-              `<body style="font:16px -apple-system,system-ui,sans-serif;display:grid;` +
-              `place-items:center;height:100vh;margin:0;color:#1f1f1f">` +
-              `<div style="text-align:center"><p>${msg}</p>` +
-              `<p style="color:#5f6368;font-size:14px">You can close this tab.</p></div>`
+            `<!doctype html><meta charset="utf-8"><title>tasks4me</title>` +
+              `<body style="margin:0;height:100vh;display:grid;place-items:center;` +
+              `background:#28496b;color:#eff1f3;` +
+              `font:16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif">` +
+              `<div style="text-align:center;padding:0 24px">` +
+              `<svg width="104" height="104" viewBox="0 0 24 24" fill="none" ` +
+              `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
+              `<path stroke="#EFF1F3" stroke-width="2.16" d="M9.34 9.68 L12.00 13.75 Q13.50 8.57 18.23 6.00"/>` +
+              `<circle cx="12.00" cy="17.44" r="1.41" fill="#D8B4A0"/></svg>` +
+              `<p style="font-size:21px;margin:18px 0 6px">${title}</p>` +
+              `<p style="color:rgba(239,241,243,.62);font-size:14px;margin:0">${sub}</p>` +
+              `</div>`
           );
         };
 
         const err = url.searchParams.get('error');
         if (err) {
-          reply('Sign-in was cancelled.');
+          reply('Sign-in cancelled', 'Nothing changed. You can close this tab.');
           server.close();
           reject(new Error(`Authorization denied: ${err}`));
           return;
         }
         if (url.searchParams.get('state') !== state) {
-          reply('Sign-in failed.');
+          reply('Sign-in failed', 'Something did not line up. Close this tab and try again.');
           server.close();
           reject(new Error('State mismatch on the OAuth callback.'));
           return;
@@ -211,7 +222,7 @@ class Auth {
           res.writeHead(400).end();
           return;
         }
-        reply('Signed in. Tasks is ready.');
+        reply('You are signed in', 'Close this tab — tasks4me is already up.');
         server.close();
         resolve({ code, redirectUri: this._redirect });
       });

@@ -825,3 +825,58 @@ test('picking custom days propagates across the series too', async () => {
   assert.ok(rules.length >= 1, 'the series is updated');
   assert.ok(rules.every((r) => r === null || /^days:/.test(r)), `got ${JSON.stringify(rules)}`);
 });
+
+test('the steps note says what the next occurrence inherits', async () => {
+  const snap = snapshot({
+    lists: [{
+      id: 'L1', title: 'cook',
+      tasks: [
+        { id: 'r1', title: 'morning', status: 'needsAction', position: '001',
+          notes: '\u{1F501} daily', due: '2026-12-19T00:00:00.000Z' },
+        { id: 's1', title: 'stretch', status: 'needsAction', position: '001', parent: 'r1' },
+        { id: 's2', title: 'coffee', status: 'needsAction', position: '002', parent: 'r1' },
+        { id: 's3', title: 'call the bank', status: 'needsAction', position: '003',
+          parent: 'r1', notes: '\u{1F501} once' },
+      ],
+    }],
+  });
+  const { win } = await boot(snap);
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  $$(win, '.task')[0].dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 20));
+
+  const note = $(win, '#d-steps-note');
+  assert.equal(note.hidden, false, 'the note shows on a repeating task');
+  assert.match(note.textContent, /2 steps come back/);
+  assert.match(note.textContent, /1 dropped/);
+
+  const rows = $$(win, '.step');
+  assert.equal(rows.length, 3, 'each step is one row, not wrapped onto two');
+  assert.ok(rows[2].className.includes('once'), 'the one-off step is marked');
+  assert.ok(!rows[0].className.includes('once'));
+
+  // every step of a repeating task carries its own visible toggle
+  const pills = $$(win, '.step-repeat');
+  assert.equal(pills.length, 3, 'one pill per step');
+  assert.deepEqual(pills.map((p) => p.textContent), ['Repeats', 'Repeats', 'Just today']);
+  assert.deepEqual(pills.map((p) => p.getAttribute('aria-pressed')), ['true', 'true', 'false']);
+});
+
+test('a task with no repeat shows no steps note', async () => {
+  const snap = snapshot({
+    lists: [{
+      id: 'L1', title: 'cook',
+      tasks: [
+        { id: 'p1', title: 'plain', status: 'needsAction', position: '001' },
+        { id: 's1', title: 'a step', status: 'needsAction', position: '001', parent: 'p1' },
+      ],
+    }],
+  });
+  const { win } = await boot(snap);
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  $$(win, '.task')[0].dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 20));
+
+  assert.equal($(win, '#d-steps-note').hidden, true);
+  assert.equal($$(win, '.step-repeat').length, 0, 'and no per-step toggle either');
+});

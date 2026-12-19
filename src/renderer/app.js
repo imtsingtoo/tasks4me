@@ -20,7 +20,8 @@ const el = {
   addForm: $('add-form'), addInput: $('add-input'), addSelect: $('add-list-select'),
   tasks: $('tasks'), empty: $('empty'),
   detail: $('detail'), dCheck: $('d-check'), dTitle: $('d-title'), dStar: $('d-star'),
-  dSteps: $('d-steps'), dStepForm: $('d-step-form'), dStepInput: $('d-step-input'),
+  dSteps: $('d-steps'), dStepsNote: $('d-steps-note'),
+  dStepForm: $('d-step-form'), dStepInput: $('d-step-input'),
   dMyDay: $('d-myday'), dMyDayLabel: $('d-myday-label'), dDue: $('d-due'),
   dRepeat: $('d-repeat'), dDays: $('d-days'), dList: $('d-list'),
   dNotes: $('d-notes'), dMeta: $('d-meta'), dDelete: $('d-delete'),
@@ -521,7 +522,8 @@ function renderTasks() {
 
 function stepRow(s, parent) {
   const li = document.createElement('li');
-  li.className = `step${isDone(s) ? ' done' : ''}`;
+  const stepOnce = rec().parseRule(s.notes) === 'once';
+  li.className = `step${isDone(s) ? ' done' : ''}${stepOnce ? ' once' : ''}`;
   const c = document.createElement('button');
   c.type = 'button';
   c.className = `check small${isDone(s) ? ' done' : ''}`;
@@ -546,7 +548,7 @@ function stepRow(s, parent) {
   // Only a repeating task has a "next time" for a step to survive into, so the
   // choice only appears there.
   if (rec().parseRule(parent.notes)) {
-    const once = rec().parseRule(s.notes) === 'once';
+    const once = stepOnce;
     const rep = document.createElement('button');
     rep.type = 'button';
     rep.className = `step-repeat${once ? '' : ' on'}`;
@@ -595,7 +597,23 @@ function renderDetail() {
   if (document.activeElement !== el.dNotes) el.dNotes.value = rec().stripRule(t.notes);
   fillListSelect(el.dList, t.listId);
 
-  el.dSteps.replaceChildren(...childrenOf(t.id).map((s) => stepRow(s, t)));
+  const kids = childrenOf(t.id);
+  el.dSteps.replaceChildren(...kids.map((s) => stepRow(s, t)));
+
+  // Spell out what the next occurrence will inherit, so it is not something
+  // you have to work out by reading every pill.
+  if (el.dStepsNote) {
+    const repeats = rec().parseRule(t.notes);
+    const once = kids.filter((s) => rec().parseRule(s.notes) === 'once').length;
+    el.dStepsNote.hidden = !repeats || !kids.length;
+    if (repeats && kids.length) {
+      const keep = kids.length - once;
+      el.dStepsNote.textContent = once
+        ? `Next time: ${keep} step${keep === 1 ? '' : 's'} come${keep === 1 ? 's' : ''} back, ` +
+          `${once} dropped`
+        : `All ${kids.length} step${kids.length === 1 ? '' : 's'} come back next time`;
+    }
+  }
 
   const bits = [t.listTitle].filter(Boolean);
   if (t.updated) {

@@ -838,14 +838,10 @@ el.dStepForm.addEventListener('submit', async (e) => {
   const title = el.dStepInput.value.trim();
   el.dStepInput.value = '';
   if (!t || !title) return;
-  await act(async () => {
-    const made = await window.api.createTask(t.listId, { title });
-    const snap = await window.api.snapshot(false);
-    const fresh = (snap.lists || []).flatMap((l) => l.tasks)
-      .find((x) => x.title === title && !x.parent && x.id !== t.id);
-    const id = made?.id || fresh?.id;
-    if (id) await window.api.indentTask(t.listId, id, t.id);
-  }, 'Could not add that step.');
+  await act(
+    () => window.api.createTask(t.listId, { title }, { parent: t.id }),
+    'Could not add that step.'
+  );
   el.dStepInput.focus();
 });
 

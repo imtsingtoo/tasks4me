@@ -30,7 +30,7 @@ contextBridge.exposeInMainWorld('api', {
   deleteList: (id) => invoke('list:delete', id),
 
   // tasks
-  createTask: (listId, body) => invoke('task:create', listId, body),
+  createTask: (listId, body, opts) => invoke('task:create', listId, body, opts),
   updateTask: (listId, taskId, patch) => invoke('task:update', listId, taskId, patch),
   setCompleted: (listId, taskId, done) => invoke('task:complete', listId, taskId, done),
   deleteTask: (listId, taskId) => invoke('task:delete', listId, taskId),

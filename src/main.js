@@ -375,7 +375,15 @@ function registerIpc() {
     return { ok: true };
   });
 
-  ipcMain.handle('task:create', (_e, listId, body) => write(() => client.createTask(listId, body)));
+  // Takes { parent } so a step is created as a child in one call. Doing it as
+  // create-then-move meant guessing the new task's id from a snapshot, and the
+  // guess was a title match across every list -- which quietly indented a
+  // same-named task in a different list, or 404'd.
+  ipcMain.handle('task:create', async (_e, listId, body, opts) => {
+    const made = await client.createTask(listId, body, opts || {});
+    await refresh({ push: false });
+    return { ok: true, id: made && made.id };
+  });
   ipcMain.handle('task:update', (_e, listId, taskId, patch) =>
     write(() => client.updateTask(listId, taskId, patch))
   );

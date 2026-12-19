@@ -430,14 +430,19 @@ test('list rename and delete buttons only appear on a real list', async () => {
   assert.equal($(win, '#delete-list').hidden, false);
 });
 
-test('adding a step creates a task and indents it', async () => {
+test('a step is created as a child in one call, not create-then-move', async () => {
   const { win, calls } = await boot(snapshot({ myDay: ['t3'] }));
   $(win, '.task').dispatchEvent(new win.Event('click'));
   $(win, '#d-step-input').value = 'first step';
   $(win, '#d-step-form').dispatchEvent(new win.Event('submit'));
   await new Promise((r) => setTimeout(r, 30));
-  assert.ok(calls.some((c) => c.name === 'createTask' && c.args[1].title === 'first step'));
-  assert.ok(calls.some((c) => c.name === 'indentTask'));
+
+  const made = calls.find((c) => c.name === 'createTask');
+  assert.ok(made, 'the step is created');
+  assert.equal(made.args[1].title, 'first step');
+  assert.deepEqual(made.args[2], { parent: 't3' }, 'parented at creation time');
+  assert.ok(!calls.some((c) => c.name === 'indentTask'),
+    'no second call guessing the new id from a snapshot');
 });
 
 /* --------------------------------------------------- drag to set order -- */

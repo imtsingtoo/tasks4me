@@ -22,7 +22,7 @@ const el = {
   detail: $('detail'), dCheck: $('d-check'), dTitle: $('d-title'), dStar: $('d-star'),
   dSteps: $('d-steps'), dStepForm: $('d-step-form'), dStepInput: $('d-step-input'),
   dMyDay: $('d-myday'), dMyDayLabel: $('d-myday-label'), dDue: $('d-due'),
-  dRepeat: $('d-repeat'), dList: $('d-list'),
+  dRepeat: $('d-repeat'), dDays: $('d-days'), dList: $('d-list'),
   dNotes: $('d-notes'), dMeta: $('d-meta'), dDelete: $('d-delete'),
   toast: $('toast'),
 };
@@ -153,7 +153,7 @@ const openCount = (tasks) => tasks.filter((t) => !isDone(t) && !t.parent).length
 
 /* -------------------------------------------------------------- render -- */
 
-function navItem({ icon, label, count, active, onClick }) {
+function navItem({ icon, label, count, active, onClick, onDropTask, listId }) {
   const b = document.createElement('button');
   b.className = `nav-item${active ? ' active' : ''}`;
   b.type = 'button';
@@ -165,8 +165,74 @@ function navItem({ icon, label, count, active, onClick }) {
     b.append(c);
   }
   b.addEventListener('click', onClick);
+
+  // A list can also be dragged to reorder the sidebar. A task drag and a list
+  // drag are told apart by what is in flight, so the two never cross.
+  if (listId) {
+    b.dataset.listId = listId;
+    b.draggable = true;
+    b.addEventListener('dragstart', (e) => {
+      drag.listId = listId;
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        try {
+          e.dataTransfer.setData('text/plain', listId);
+        } catch {
+          /* jsdom is fussy */
+        }
+      }
+      b.classList.add('dragging');
+    });
+    b.addEventListener('dragend', () => clearDrag());
+  }
+
+  // Sidebar entries are drop targets: a row dragged onto a list moves to it,
+  // and onto My Day or Important picks up that flag.
+  if (onDropTask) {
+    b.addEventListener('dragover', (e) => {
+      if (drag.listId && listId) {
+        // reordering lists: show a line, not a filled target
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        const box = b.getBoundingClientRect();
+        drag.listAfter = box.height ? e.clientY > box.top + box.height / 2 : false;
+        drag.listOverId = listId;
+        paintListDropLine();
+        return;
+      }
+      if (!drag.task) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      b.classList.add('drop-into');
+    });
+    b.addEventListener('dragleave', () => b.classList.remove('drop-into'));
+    b.addEventListener('drop', (e) => {
+      e.preventDefault();
+      b.classList.remove('drop-into');
+      if (drag.listId && listId) {
+        const ids = [...el.lists.querySelectorAll('[data-list-id]')].map((n) => n.dataset.listId);
+        const moved = drag.listId;
+        const after = drag.listAfter;
+        clearDrag();
+        if (moved === listId) return;
+        const without = ids.filter((id) => id !== moved);
+        const at = without.indexOf(listId) + (after ? 1 : 0);
+        without.splice(at, 0, moved);
+        act(() => window.api.reorderLists(without), 'Could not reorder your lists.');
+        return;
+      }
+      const t = drag.task;
+      clearDrag();
+      if (t) onDropTask(t);
+    });
+  }
   return b;
 }
+
+const SMART_DROP = {
+  myday: (t) => act(() => window.api.setMyDay(t.id, true), 'Could not add that to My Day.'),
+  important: (t) => act(() => window.api.setImportant(t.id, true), 'Could not star that task.'),
+};
 
 function renderSidebar() {
   const all = allTasks();
@@ -182,6 +248,7 @@ function renderSidebar() {
         icon: s.icon, label: s.label, count: counts[s.key],
         active: state.view.kind === s.key,
         onClick: () => setView({ kind: s.key, listId: null }),
+        onDropTask: SMART_DROP[s.key],
       })
     )
   );
@@ -192,6 +259,11 @@ function renderSidebar() {
         icon: '▤', label: l.title, count: openCount(l.tasks),
         active: state.view.kind === 'list' && state.view.listId === l.id,
         onClick: () => setView({ kind: 'list', listId: l.id }),
+        onDropTask: (t) => {
+          if (t.listId === l.id) return; // already here
+          act(() => window.api.moveToList(t.listId, t.id, l.id), 'Could not move that task.');
+        },
+        listId: l.id,
       })
     )
   );
@@ -229,10 +301,14 @@ function canReorder() {
   return state.view.kind === 'list' || state.view.kind === 'myday';
 }
 
-const drag = { id: null, overId: null, after: false };
+const drag = {
+  id: null, task: null, overId: null, after: false,
+  listId: null, listOverId: null, listAfter: false,
+};
 
 function onDragStart(e, t) {
   drag.id = t.id;
+  drag.task = t;
   e.dataTransfer.effectAllowed = 'move';
   try {
     e.dataTransfer.setData('text/plain', t.id);
@@ -262,9 +338,26 @@ function paintDropLine() {
   }
 }
 
+function paintListDropLine() {
+  for (const n of el.lists.querySelectorAll('[data-list-id]')) {
+    const hit = n.dataset.listId === drag.listOverId && n.dataset.listId !== drag.listId;
+    n.classList.toggle('drop-before', hit && !drag.listAfter);
+    n.classList.toggle('drop-after', hit && drag.listAfter);
+  }
+}
+
 function clearDrag() {
   drag.id = null;
+  drag.task = null;
   drag.overId = null;
+  drag.listId = null;
+  drag.listOverId = null;
+  for (const n of document.querySelectorAll('.nav-item')) {
+    n.classList.remove('dragging', 'drop-before', 'drop-after');
+  }
+  for (const n of document.querySelectorAll('.nav-item.drop-into')) {
+    n.classList.remove('drop-into');
+  }
   for (const n of document.querySelectorAll('.task')) {
     n.classList.remove('dragging', 'drop-before', 'drop-after');
   }
@@ -303,11 +396,17 @@ function taskRow(t) {
   li.className = `task${isDone(t) ? ' done' : ''}${t.id === state.selId ? ' selected' : ''}`;
   li.dataset.id = t.id;
 
-  if (canReorder() && !isDone(t)) {
+  if (!isDone(t)) {
+    // Draggable everywhere, because moving to another list always makes sense.
+    // Reordering is the part that needs a stored order, so only those two
+    // handlers are gated.
     li.draggable = true;
     li.addEventListener('dragstart', (e) => onDragStart(e, t));
-    li.addEventListener('dragover', (e) => onDragOver(e, t));
-    li.addEventListener('drop', (e) => onDrop(e, t));
+    li.addEventListener('dragend', () => clearDrag());
+    if (canReorder()) {
+      li.addEventListener('dragover', (e) => onDragOver(e, t));
+      li.addEventListener('drop', (e) => onDrop(e, t));
+    }
     li.addEventListener('dragend', clearDrag);
   }
 
@@ -462,7 +561,12 @@ function renderDetail() {
   el.dMyDay.className = `row-btn${inMyDay(t.id) ? ' on' : ''}`;
   el.dMyDayLabel.textContent = inMyDay(t.id) ? 'In My Day' : 'Add to My Day';
   if (document.activeElement !== el.dDue) el.dDue.value = dueDate(t) || '';
-  if (document.activeElement !== el.dRepeat) el.dRepeat.value = rec().parseRule(t.notes) || '';
+  const rule = rec().parseRule(t.notes) || '';
+  const custom = rec().ruleDays(rule);
+  if (document.activeElement !== el.dRepeat) {
+    el.dRepeat.value = custom.length ? 'custom' : rule;
+  }
+  paintDayPicker(custom, el.dRepeat.value === 'custom');
   if (document.activeElement !== el.dNotes) el.dNotes.value = rec().stripRule(t.notes);
   fillListSelect(el.dList, t.listId);
 
@@ -473,6 +577,23 @@ function renderDetail() {
     bits.push(`Updated ${new Date(t.updated).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`);
   }
   el.dMeta.textContent = bits.join(' · ');
+}
+
+/** Light up the chosen weekdays, and show the row only for a custom rule. */
+function paintDayPicker(days, show) {
+  if (!el.dDays) return;
+  el.dDays.hidden = !show;
+  for (const b of el.dDays.querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', String(days.includes(Number(b.dataset.day))));
+  }
+}
+
+/** The weekdays currently lit in the picker. */
+function pickedDays() {
+  if (!el.dDays) return [];
+  return [...el.dDays.querySelectorAll('button[aria-pressed="true"]')].map((b) =>
+    Number(b.dataset.day)
+  );
 }
 
 function autoGrow(ta) {
@@ -709,15 +830,42 @@ el.dDue.addEventListener('change', () => {
     'Could not set that due date.');
 });
 
-el.dRepeat.addEventListener('change', () => {
+/** Write a repeat rule onto the selected task. */
+function applyRepeat(rule) {
   const t = findTask(state.selId);
   if (!t) return;
-  const rule = el.dRepeat.value || null;
-  const notes = rec().withRule(t.notes, rule);
-  const patch = { notes };
+  const patch = { notes: rec().withRule(t.notes, rule) };
+  // A repeat needs a date to count from, so start it today if there is none.
   if (rule && !dueDate(t)) patch.due = `${todayStr()}T00:00:00.000Z`;
   act(() => window.api.updateTask(t.listId, t.id, patch), 'Could not set that repeat.');
+}
+
+el.dRepeat.addEventListener('change', () => {
+  if (el.dRepeat.value === 'custom') {
+    // Opening the picker with nothing chosen would be a dead end, so start on
+    // the task's own due day — the one day a repeat certainly applies to.
+    const t = findTask(state.selId);
+    const seed = rec().ruleDays(rec().parseRule(t && t.notes) || '');
+    const days = seed.length ? seed : [new Date().getDay()];
+    paintDayPicker(days, true);
+    applyRepeat(rec().daysRule(days));
+    return;
+  }
+  paintDayPicker([], false);
+  applyRepeat(el.dRepeat.value || null);
 });
+
+if (el.dDays) {
+  el.dDays.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-day]');
+    if (!b) return;
+    b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    const days = pickedDays();
+    // Unticking the last day means no repeat at all, so fall back to Never.
+    if (!days.length) el.dRepeat.value = '';
+    applyRepeat(rec().daysRule(days));
+  });
+}
 
 el.dList.addEventListener('change', () => {
   const t = findTask(state.selId);

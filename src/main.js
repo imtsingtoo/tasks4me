@@ -61,6 +61,46 @@ function status(message, kind = 'info') {
 // ------------------------------------------------------------------ data ----
 
 /** Fetch every list and its tasks. Google is the source of truth. */
+/**
+ * Keep due dates honest, and fill My Day from them.
+ *
+ * A task due today joins My Day by itself. An overdue task is not left to rot:
+ * a plain one moves to today, and a repeating one jumps to its next occurrence
+ * under its own rule, which clears the overdue state without stacking up a
+ * backlog of missed days.
+ *
+ * This writes to Google, so it is capped per run and never touches anything
+ * completed. My Day membership is marked through the store's autoAddMyDay,
+ * which only acts once per task per day -- so if you take something out of
+ * today, it stays out.
+ */
+async function rollOverAndFill(snap) {
+  const today = todayStr();
+  let moved = 0;
+
+  for (const list of snap.lists) {
+    for (const t of list.tasks) {
+      if (t.status === 'completed' || t.parent) continue;
+      const due = (t.due || '').slice(0, 10);
+      if (!due) continue;
+
+      let effective = due;
+      if (due < today && moved < 50) {
+        const rule = parseRule(t.notes);
+        const next = rule ? nextDueFrom(due, rule, today) : today;
+        if (next && next !== due) {
+          await client.updateTask(list.id, t.id, { due: `${next}T00:00:00.000Z` });
+          t.due = `${next}T00:00:00.000Z`;
+          effective = next;
+          moved++;
+        }
+      }
+      if (effective === today) store.autoAddMyDay(t.id);
+    }
+  }
+  return moved;
+}
+
 async function fetchSnapshot() {
   const lists = await client.taskLists();
   const withTasks = await Promise.all(
@@ -73,7 +113,7 @@ async function fetchSnapshot() {
   );
   store.reconcile(withTasks.flatMap((l) => l.tasks.map((t) => t.id)));
   return {
-    lists: withTasks,
+    lists: store.orderLists(withTasks),
     myDay: store.myDayIds(),
     important: store.importantIds(),
     myDayOrder: store.data.myDayOrder || [],
@@ -156,6 +196,10 @@ async function refresh({ push = true } = {}) {
     cache = await fetchSnapshot();
     const made = await reconcileRecurring(cache);
     if (made) cache = await fetchSnapshot();
+    // Rolls dates forward and marks My Day, so the snapshot has to be rebuilt
+    // from the store afterwards even when nothing moved.
+    await rollOverAndFill(cache);
+    cache.myDay = store.myDayIds();
     if (store.data.remindersOn !== false) notifyDueToday(cache);
     if (push) win?.webContents.send('data:snapshot', cache);
     return cache;
@@ -374,6 +418,12 @@ function registerIpc() {
   ipcMain.handle('task:reorder', (_e, listId, taskId, previousId) =>
     write(() => client.moveTask(listId, taskId, { previous: previousId || undefined }))
   );
+
+  ipcMain.handle('lists:reorder', (_e, ids) => {
+    store.setListOrder(ids);
+    if (cache) cache.lists = store.orderLists(cache.lists);
+    return { ok: true };
+  });
 
   ipcMain.handle('myday:reorder', (_e, ids) => {
     store.setMyDayOrder(ids);

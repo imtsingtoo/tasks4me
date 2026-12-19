@@ -48,3 +48,47 @@ test('a corrupt state file does not throw', () => {
   const s = new Store(f);
   assert.deepEqual(s.myDayIds(), []);
 });
+
+test('auto My Day runs once a day, so removing a task by hand sticks', () => {
+  const s = new Store(tmp());
+
+  assert.equal(s.autoAddMyDay('t1'), true, 'first time it is added');
+  assert.ok(s.myDayIds().includes('t1'));
+
+  assert.equal(s.autoAddMyDay('t1'), false, 'not added twice in one day');
+
+  s.setMyDay('t1', false); // the person takes it out
+  assert.equal(s.autoAddMyDay('t1'), false, 'and it is not quietly put back');
+  assert.equal(s.myDayIds().includes('t1'), false);
+});
+
+test('a new day lets auto My Day add the task again', () => {
+  const file = tmp();
+  const s = new Store(file);
+  s.autoAddMyDay('t1');
+  s.setMyDay('t1', false);
+
+  // pretend yesterday handled it
+  const yday = new Date();
+  yday.setDate(yday.getDate() - 1);
+  s.data.autoMyDay.t1 = yday.toLocaleDateString('en-CA');
+  s.save();
+
+  const fresh = new Store(file);
+  assert.equal(fresh.autoAddMyDay('t1'), true, 'a new day is a fresh decision');
+  assert.ok(fresh.myDayIds().includes('t1'));
+});
+
+test('lists sort by the stored order, unknown ones keep their place at the end', () => {
+  const s = new Store(tmp());
+  const lists = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+
+  assert.deepEqual(s.orderLists(lists).map((l) => l.id), ['a', 'b', 'c'], 'untouched by default');
+
+  s.setListOrder(['c', 'a']);
+  assert.deepEqual(s.orderLists(lists).map((l) => l.id), ['c', 'a', 'b'], 'b is new, so it trails');
+
+  s.setListOrder(['c', 'a']);
+  const added = [...lists, { id: 'd' }];
+  assert.deepEqual(s.orderLists(added).map((l) => l.id), ['c', 'a', 'b', 'd'], 'stable among newcomers');
+});

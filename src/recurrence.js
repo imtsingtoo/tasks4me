@@ -10,6 +10,12 @@
 const MARKER = '\u{1F501}'; // 🔁
 const RULES = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'];
 
+// Chosen weekdays, stored as one space-free token so the marker line stays a
+// single word after the emoji: "🔁 days:mo,we,fr".
+const DAY_CODES = ['su', 'mo', 'tu', 'we', 'th', 'fr', 'sa'];
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const CUSTOM = /^days:([a-z,]+)$/;
+
 const LABELS = {
   daily: 'Every day',
   weekdays: 'Every weekday',
@@ -18,15 +24,48 @@ const LABELS = {
   yearly: 'Every year',
 };
 
+/** Weekday indexes (0 = Sunday) in a days: rule, in week order. */
+function ruleDays(rule) {
+  const m = CUSTOM.exec(String(rule || '').toLowerCase());
+  if (!m) return [];
+  const seen = new Set(
+    m[1].split(',').map((c) => DAY_CODES.indexOf(c.trim())).filter((i) => i >= 0)
+  );
+  return [...seen].sort((a, b) => a - b);
+}
+
+/** Build a days: rule from weekday indexes. No days means no rule. */
+function daysRule(indexes) {
+  const picked = [...new Set(indexes)].filter((i) => i >= 0 && i <= 6).sort((a, b) => a - b);
+  return picked.length ? `days:${picked.map((i) => DAY_CODES[i]).join(',')}` : null;
+}
+
+function isRule(rule) {
+  return RULES.includes(rule) || ruleDays(rule).length > 0;
+}
+
+/** Human label for any rule, fixed or custom. */
+function labelFor(rule) {
+  if (LABELS[rule]) return LABELS[rule];
+  const days = ruleDays(rule);
+  if (!days.length) return '';
+  if (days.length === 7) return 'Every day';
+  return days.map((i) => DAY_NAMES[i]).join(', ');
+}
+
 const ruleLine = (rule) => `${MARKER} ${rule}`;
-const matcher = new RegExp(`^\\s*${MARKER}\\s*(${RULES.join('|')})\\s*$`, 'i');
+const matcher = new RegExp(`^\\s*${MARKER}\\s*(${RULES.join('|')}|days:[a-z,]+)\\s*$`, 'i');
 
 /** The rule in these notes, or null. */
 function parseRule(notes) {
   if (!notes) return null;
   for (const line of String(notes).split('\n')) {
     const m = line.match(matcher);
-    if (m) return m[1].toLowerCase();
+    if (!m) continue;
+    const found = m[1].toLowerCase();
+    if (!CUSTOM.test(found)) return found;
+    const normalised = daysRule(ruleDays(found)); // drop junk, dedupe, order
+    if (normalised) return normalised;
   }
   return null;
 }
@@ -82,8 +121,16 @@ function nextDate(from, rule) {
     case 'yearly':
       d.setUTCFullYear(d.getUTCFullYear() + 1);
       break;
-    default:
+    default: {
+      const days = ruleDays(rule);
+      if (!days.length) return null;
+      // Step forward to the next chosen weekday. Seven tries is always enough.
+      for (let i = 0; i < 7; i++) {
+        d.setUTCDate(d.getUTCDate() + 1);
+        if (days.includes(d.getUTCDay())) return toStr(d);
+      }
       return null;
+    }
   }
   return toStr(d);
 }
@@ -93,11 +140,15 @@ function nextDate(from, rule) {
  * alone for a while, without creating every missed day in between.
  */
 function nextDueFrom(last, rule, today) {
-  if (!RULES.includes(rule)) return null;
+  if (!isRule(rule)) return null;
   let d = nextDate(last, rule);
   let guard = 0;
   while (d < today && guard++ < 1000) d = nextDate(d, rule);
   return d;
 }
 
-module.exports = { MARKER, RULES, LABELS, parseRule, stripRule, withRule, nextDate, nextDueFrom };
+module.exports = {
+  MARKER, RULES, LABELS, DAY_CODES, DAY_NAMES,
+  parseRule, stripRule, withRule, nextDate, nextDueFrom,
+  ruleDays, daysRule, isRule, labelFor,
+};

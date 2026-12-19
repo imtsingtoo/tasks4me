@@ -1,12 +1,17 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
-const { parseRule, stripRule, withRule, LABELS } = require('./recurrence');
+const {
+  parseRule, stripRule, withRule, LABELS, labelFor, ruleDays, daysRule,
+} = require('./recurrence');
 
 const invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld('api', {
   // recurrence helpers, shared with the main process so there is one source of truth
-  rec: { parseRule, stripRule, withRule, labels: LABELS },
+  rec: {
+    parseRule, stripRule, withRule, labels: LABELS,
+    labelFor, ruleDays, daysRule,
+  },
 
   // auth
   authStatus: () => invoke('auth:status'),
@@ -36,6 +41,7 @@ contextBridge.exposeInMainWorld('api', {
   indentTask: (listId, taskId, parentId) => invoke('task:indent', listId, taskId, parentId),
   reorderTask: (listId, taskId, previousId) => invoke('task:reorder', listId, taskId, previousId),
   reorderMyDay: (ids) => invoke('myday:reorder', ids),
+  reorderLists: (ids) => invoke('lists:reorder', ids),
 
   setMyDay: (taskId, on) => invoke('myday:set', taskId, on),
   setImportant: (taskId, on) => invoke('important:set', taskId, on),

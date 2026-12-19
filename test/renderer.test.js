@@ -59,10 +59,14 @@ async function boot(initial) {
       stripRule: recurrence.stripRule,
       withRule: recurrence.withRule,
       labels: recurrence.LABELS,
+      labelFor: recurrence.labelFor,
+      ruleDays: recurrence.ruleDays,
+      daysRule: recurrence.daysRule,
     },
     moveToList: record('moveToList'),
     reorderTask: record('reorderTask'),
     reorderMyDay: record('reorderMyDay'),
+    reorderLists: record('reorderLists'),
     indentTask: record('indentTask'),
     authStatus: async () => ({ signedIn: snap.signedIn, hasClient: snap.hasClient !== false }),
     signIn: record('signIn'),
@@ -464,14 +468,14 @@ test('rows are draggable in a list when sorted manually', async () => {
   assert.ok($(win, '#tasks').className.includes('reorderable'));
 });
 
-test('dragging is off when a sort is imposed', async () => {
+test('a sort turns off reordering but rows stay draggable to a list', async () => {
   const { win } = await boot();
   $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
   const sort = $(win, '#sort');
   sort.value = 'due';
   sort.dispatchEvent(new win.Event('change'));
-  assert.notEqual($(win, '.task').draggable, true);
-  assert.equal($(win, '#tasks').className.includes('reorderable'), false);
+  assert.equal($(win, '.task').draggable, true, 'still movable to another list');
+  assert.equal($(win, '#tasks').className.includes('reorderable'), false, 'but not reorderable');
 });
 
 test('dragging is off in views that span lists', async () => {
@@ -624,4 +628,108 @@ test('an older token with no profile keeps the fallback glyph', async () => {
   assert.equal($(win, '#account-avatar').hidden, true, 'no avatar without a profile');
   assert.ok(!$(win, '#account-glyph').hasAttribute('hidden'), 'glyph stays visible');
   assert.equal($(win, '#account-head').textContent, 'Signed in to Google Tasks');
+});
+
+/* ------------------------------------------- drag onto the sidebar -- */
+
+/** Drag a task row onto a sidebar entry. */
+function dragOnto(win, row, navEl) {
+  const dt = { effectAllowed: '', dropEffect: '', setData() {}, getData: () => row.dataset.id };
+  const fire = (node, type) => {
+    const e = new win.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { dataTransfer: dt });
+    node.dispatchEvent(e);
+  };
+  fire(row, 'dragstart');
+  fire(navEl, 'dragover');
+  fire(navEl, 'drop');
+}
+
+test('dragging a task onto another list moves it', async () => {
+  const { win, calls } = await boot();
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click')); // cook
+  dragOnto(win, $(win, '.task'), $$(win, '#lists .nav-item')[1]); // onto draw
+  await new Promise((r) => setTimeout(r, 20));
+  const move = calls.find((c) => c.name === 'moveToList');
+  assert.ok(move, 'moveToList should be called');
+  assert.deepEqual(move.args, ['L1', 't1', 'L2'], 'from cook, task t1, to draw');
+});
+
+test('dropping a task on the list it is already in does nothing', async () => {
+  const { win, calls } = await boot();
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  dragOnto(win, $(win, '.task'), $$(win, '#lists .nav-item')[0]);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(calls.filter((c) => c.name === 'moveToList').length, 0);
+});
+
+test('dragging onto My Day and Important sets those flags', async () => {
+  const { win, calls } = await boot();
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  const smart = $$(win, '#smart .nav-item');
+  dragOnto(win, $(win, '.task'), smart[0]); // My Day
+  await new Promise((r) => setTimeout(r, 20));
+  const myDay = calls.find((c) => c.name === 'setMyDay');
+  assert.ok(myDay, 'setMyDay should be called');
+  assert.deepEqual(myDay.args, ['t1', true]);
+
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  dragOnto(win, $(win, '.task'), $$(win, '#smart .nav-item')[1]); // Important
+  await new Promise((r) => setTimeout(r, 20));
+  const star = calls.find((c) => c.name === 'setImportant');
+  assert.ok(star, 'setImportant should be called');
+  assert.deepEqual(star.args, ['t1', true]);
+});
+
+test('Planned and All Tasks are not drop targets', async () => {
+  const { win, calls } = await boot();
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  const smart = $$(win, '#smart .nav-item');
+  dragOnto(win, $(win, '.task'), smart[2]); // Planned
+  dragOnto(win, $(win, '.task'), smart[3]); // All Tasks
+  await new Promise((r) => setTimeout(r, 20));
+  const touched = calls.filter((c) =>
+    ['moveToList', 'setMyDay', 'setImportant'].includes(c.name)
+  );
+  assert.equal(touched.length, 0, 'neither is something a task can go into');
+});
+
+test('lists can be dragged into a new order', async () => {
+  const { win, calls } = await boot();
+  const navs = $$(win, '#lists .nav-item');
+  assert.equal(navs[0].draggable, true, 'list rows are draggable');
+
+  const dt = { effectAllowed: '', dropEffect: '', setData() {} };
+  const fire = (node, type, extra = {}) => {
+    const e = new win.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { dataTransfer: dt }, extra);
+    node.dispatchEvent(e);
+  };
+  // drop "cook" below "draw"
+  navs[1].getBoundingClientRect = () => ({ top: 100, height: 40, bottom: 140, left: 0, right: 0, width: 0 });
+  fire(navs[0], 'dragstart');
+  fire(navs[1], 'dragover', { clientY: 135 });
+  fire(navs[1], 'drop');
+  await new Promise((r) => setTimeout(r, 20));
+
+  const call = calls.find((c) => c.name === 'reorderLists');
+  assert.ok(call, 'reorderLists should be called');
+  assert.deepEqual(call.args[0], ['L2', 'L1'], 'draw now comes before cook');
+});
+
+test('dragging a list onto itself changes nothing', async () => {
+  const { win, calls } = await boot();
+  const navs = $$(win, '#lists .nav-item');
+  const dt = { effectAllowed: '', dropEffect: '', setData() {} };
+  const fire = (node, type, extra = {}) => {
+    const e = new win.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { dataTransfer: dt }, extra);
+    node.dispatchEvent(e);
+  };
+  navs[0].getBoundingClientRect = () => ({ top: 0, height: 40, bottom: 40, left: 0, right: 0, width: 0 });
+  fire(navs[0], 'dragstart');
+  fire(navs[0], 'dragover', { clientY: 5 });
+  fire(navs[0], 'drop');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(calls.filter((c) => c.name === 'reorderLists').length, 0);
 });

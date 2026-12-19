@@ -42,13 +42,16 @@ browser; approve it there and the window comes back on its own.
 | **All Tasks** | One flat view across every list |
 | **Lists** | Create, rename, delete, with live open-task counts |
 | **Steps** | Real subtasks, nested in Google, counted as "1 of 2" on the parent |
-| **Repeat** | Daily, weekdays, weekly, monthly, yearly — regenerated automatically |
+| **Repeat** | Daily, weekdays, weekly, monthly, yearly, or your own pick of weekdays — regenerated automatically |
 | **Due dates** | Set, clear, and see overdue in red |
 | **Notes** | Free text, synced |
 | **Search** | ⌘F across titles and notes |
 | **Sort** | My order, due date, alphabetical, importance, recently added |
 | **Move between lists** | From the detail pane |
 | **Drag to reorder** | Set your own priority order; syncs to Google in a list view |
+| **Drag onto the sidebar** | Drop a task on a list to move it, or on My Day or Important |
+| **Reorder lists** | Drag lists in the sidebar into the order you want |
+| **Rollover** | Due today lands in My Day by itself; overdue tasks move forward instead of piling up |
 | **Reminders** | A macOS notification for anything due today |
 | **Completed** | Hidden by default, ⌘⇧C to reveal |
 
@@ -60,9 +63,9 @@ Esc to close. Light and dark, following the system.
 The Google Tasks API is narrower than Microsoft To Do. Some things are
 approximated, some are impossible, and none of it is faked silently.
 
-**My Day and Important live on this Mac.** The API has no starred field and no
-concept of a daily list, so both are stored locally rather than invented into
-Google. Your *tasks* sync everywhere; which ones you starred or pulled into
+**My Day, Important and list order live on this Mac.** The API has no starred
+field, no concept of a daily list, and no position on a tasklist, so all three
+are stored locally rather than invented into Google. Your *tasks* sync everywhere; which ones you starred or pulled into
 today will not follow you to your phone. Titles, notes, due dates, steps and
 completion all sync properly — those are real API fields.
 
@@ -73,6 +76,12 @@ this app materialises the next occurrence once every instance is complete. So
 completing a task on your phone regenerates nothing until you next open this
 app, which then catches up. It jumps to the next occurrence on or after today
 rather than backfilling every missed day.
+
+**Overdue tasks are moved, not left.** Anything due today joins My Day on its
+own, once — take it out and it stays out. Anything overdue has its due date
+moved forward: a plain task to today, a repeating one to its next occurrence
+under its own rule. That means an overdue date is not preserved as a record of
+when you meant to do something, because it is rewritten on Google.
 
 **Reminders fire only while the app is running,** and only for the day something
 is due. Google's `due` field is date-only — it discards any time you set, so

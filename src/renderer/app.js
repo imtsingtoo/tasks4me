@@ -545,9 +545,10 @@ function stepRow(s, parent) {
 
   li.append(c, t);
 
-  // Only a repeating task has a "next time" for a step to survive into, so the
-  // choice only appears there.
-  if (rec().parseRule(parent.notes)) {
+  // Always offered, even on a task that does not repeat yet: marking the
+  // steps first and adding the repeat afterwards is the natural order, and
+  // hiding the control until then makes it undiscoverable.
+  {
     const once = stepOnce;
     const rep = document.createElement('button');
     rep.type = 'button';
@@ -605,13 +606,20 @@ function renderDetail() {
   if (el.dStepsNote) {
     const repeats = rec().parseRule(t.notes);
     const once = kids.filter((s) => rec().parseRule(s.notes) === 'once').length;
-    el.dStepsNote.hidden = !repeats || !kids.length;
-    if (repeats && kids.length) {
+    el.dStepsNote.hidden = !kids.length;
+    if (kids.length) {
       const keep = kids.length - once;
-      el.dStepsNote.textContent = once
-        ? `Next time: ${keep} step${keep === 1 ? '' : 's'} come${keep === 1 ? 's' : ''} back, ` +
-          `${once} dropped`
-        : `All ${kids.length} step${kids.length === 1 ? '' : 's'} come back next time`;
+      const plural = (n) => (n === 1 ? '' : 's');
+      if (!repeats) {
+        // The marks are set but inert until the task itself repeats.
+        el.dStepsNote.textContent = once
+          ? `Set a repeat and ${keep} step${plural(keep)} will carry over, ${once} will not`
+          : `Set a repeat and these steps will carry over each time`;
+      } else {
+        el.dStepsNote.textContent = once
+          ? `Next time: ${keep} step${plural(keep)} come${keep === 1 ? 's' : ''} back, ${once} dropped`
+          : `All ${kids.length} step${plural(kids.length)} come back next time`;
+      }
     }
   }
 

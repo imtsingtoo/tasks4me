@@ -862,7 +862,7 @@ test('the steps note says what the next occurrence inherits', async () => {
   assert.deepEqual(pills.map((p) => p.getAttribute('aria-pressed')), ['true', 'true', 'false']);
 });
 
-test('a task with no repeat shows no steps note', async () => {
+test('steps can be marked before the task itself repeats', async () => {
   const snap = snapshot({
     lists: [{
       id: 'L1', title: 'cook',
@@ -877,6 +877,41 @@ test('a task with no repeat shows no steps note', async () => {
   $$(win, '.task')[0].dispatchEvent(new win.Event('click'));
   await new Promise((r) => setTimeout(r, 20));
 
-  assert.equal($(win, '#d-steps-note').hidden, true);
-  assert.equal($$(win, '.step-repeat').length, 0, 'and no per-step toggle either');
+  // the control is available before the task repeats -- that is the order
+  // people actually work in
+  assert.equal($(win, '#d-steps-note').hidden, false);
+  assert.match($(win, '#d-steps-note').textContent, /Set a repeat/);
+  assert.equal($$(win, '.step-repeat').length, 1, 'the toggle is still offered');
+});
+
+test('marking one step as just-today leaves the others repeating', async () => {
+  // the Lab case: three steps, only the first should not come back
+  const snap = snapshot({
+    lists: [{
+      id: 'L1', title: 'cook',
+      tasks: [
+        { id: 'lab', title: 'Lab', status: 'needsAction', position: '001' },
+        { id: 'k1', title: 'go over code', status: 'needsAction', position: '001', parent: 'lab' },
+        { id: 'k2', title: 'figure out next step', status: 'needsAction', position: '002', parent: 'lab' },
+        { id: 'k3', title: 'look at obsidian', status: 'needsAction', position: '003', parent: 'lab' },
+      ],
+    }],
+  });
+  const { win, calls } = await boot(snap);
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  $$(win, '.task')[0].dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 20));
+
+  const pills = $$(win, '.step-repeat');
+  assert.equal(pills.length, 3, 'every step is markable, repeat or not');
+  assert.deepEqual(pills.map((p) => p.textContent), ['Repeats', 'Repeats', 'Repeats']);
+
+  pills[0].dispatchEvent(new win.Event('click')); // only the first is for today
+  await new Promise((r) => setTimeout(r, 20));
+
+  const call = calls.find((c) => c.name === 'updateTask' && c.args[1] === 'k1');
+  assert.ok(call, 'the first step is updated');
+  assert.match(call.args[2].notes, /\u{1F501} once/u, 'and marked as one-off');
+  assert.ok(!calls.some((c) => c.name === 'updateTask' && ['k2', 'k3'].includes(c.args[1])),
+    'the other two are left alone');
 });

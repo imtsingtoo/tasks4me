@@ -42,6 +42,7 @@ browser; approve it there and the window comes back on its own.
 | **All Tasks** | One flat view across every list |
 | **Lists** | Create, rename, delete, with live open-task counts |
 | **Steps** | Real subtasks, nested in Google, counted as "1 of 2" on the parent |
+| **Repeating routines** | A repeat carries its steps to the next occurrence, unticked; mark a step *Just today* to leave it behind |
 | **Repeat** | Daily, weekdays, weekly, monthly, yearly, or your own pick of weekdays — regenerated automatically |
 | **Due dates** | Set, clear, and see overdue in red |
 | **Notes** | Free text, synced |

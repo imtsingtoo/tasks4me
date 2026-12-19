@@ -10,7 +10,7 @@ const { TasksClient } = require('./google/tasks');
 const { Store } = require('./store');
 const updater = require('./updater');
 const pkg = require('../package.json');
-const { parseRule, nextDueFrom } = require('./recurrence');
+const { parseRule, nextDueFrom, STEP_ONCE } = require('./recurrence');
 
 const REPO_ROOT = path.join(__dirname, '..');
 const POLL_MS = 60_000;
@@ -155,12 +155,25 @@ async function reconcileRecurring(snap) {
       if (!due) continue;
       if (items.some((t) => (t.due || '').slice(0, 10) === due)) continue; // already there
 
-      await client.createTask(list.id, {
+      const next = await client.createTask(list.id, {
         title: last.title,
         notes: last.notes,
         due: `${due}T00:00:00.000Z`,
       });
       made++;
+
+      // A repeating task is usually a routine, so its steps come with it,
+      // unticked. Steps marked "once" were for that day only and are dropped.
+      // Reversed because Google puts each new child at the top.
+      const steps = list.tasks.filter((x) => x.parent === last.id);
+      for (const step of steps.reverse()) {
+        if (parseRule(step.notes) === STEP_ONCE) continue;
+        await client.createTask(
+          list.id,
+          { title: step.title, notes: step.notes },
+          { parent: next.id }
+        );
+      }
       if (made >= 25) break; // safety valve
     }
   }

@@ -1,7 +1,10 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseRule, stripRule, withRule, nextDate, nextDueFrom, MARKER } = require('../src/recurrence.js');
+const {
+  parseRule, stripRule, withRule, nextDate, nextDueFrom, MARKER,
+  isRule, labelFor, ruleDays, daysRule,
+} = require('../src/recurrence.js');
 
 test('reads a rule out of notes', () => {
   assert.equal(parseRule(`buy milk\n${MARKER} daily`), 'daily');
@@ -69,4 +72,28 @@ test('weekday catch-up lands on a weekday', () => {
 
 test('an unknown rule produces nothing', () => {
   assert.equal(nextDueFrom('2026-12-18', 'hourly', '2026-12-18'), null);
+});
+
+test('"once" is a step marker, never a schedule', () => {
+  assert.equal(parseRule(`tidy up\n${MARKER} once`), 'once');
+  assert.equal(isRule('once'), false, 'it must not be schedulable');
+  assert.equal(nextDueFrom('2026-12-18', 'once', '2026-12-19'), null);
+  assert.equal(labelFor('once'), 'Just this time');
+  // and it round-trips like any other marker
+  assert.equal(stripRule(`tidy up\n${MARKER} once`), 'tidy up');
+  assert.equal(withRule('tidy up', 'once'), `tidy up\n${MARKER} once`);
+});
+
+test('custom weekday rules parse, normalise and advance', () => {
+  assert.equal(parseRule(`gym\n${MARKER} days:fr,mo,mo,zz`), 'days:mo,fr', 'deduped, ordered, junk dropped');
+  assert.deepEqual(ruleDays('days:mo,we,fr'), [1, 3, 5]);
+  assert.equal(daysRule([5, 1, 1]), 'days:mo,fr');
+  assert.equal(daysRule([]), null, 'no days means no rule');
+  assert.equal(labelFor('days:mo,we,fr'), 'Mon, Wed, Fri');
+  assert.equal(labelFor('days:su,mo,tu,we,th,fr,sa'), 'Every day', 'all seven is just daily');
+  // 2026-12-19 is a Saturday
+  assert.equal(nextDate('2026-12-19', 'days:mo,we,fr'), '2026-12-21', 'next is Monday');
+  assert.equal(nextDate('2026-12-21', 'days:mo'), '2026-12-28', 'a week on');
+  assert.equal(nextDueFrom('2026-11-01', 'days:mo,we,fr', '2026-12-19'), '2026-12-21',
+    'catches up without backfilling');
 });

@@ -16,6 +16,11 @@ const DAY_CODES = ['su', 'mo', 'tu', 'we', 'th', 'fr', 'sa'];
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CUSTOM = /^days:([a-z,]+)$/;
 
+// A marker for a step, not a schedule: this one belongs to today's occurrence
+// only and is not carried forward when the series regenerates. It rides in the
+// same marker line so it syncs to your phone like any other note.
+const STEP_ONCE = 'once';
+
 const LABELS = {
   daily: 'Every day',
   weekdays: 'Every weekday',
@@ -46,6 +51,7 @@ function isRule(rule) {
 
 /** Human label for any rule, fixed or custom. */
 function labelFor(rule) {
+  if (rule === STEP_ONCE) return 'Just this time';
   if (LABELS[rule]) return LABELS[rule];
   const days = ruleDays(rule);
   if (!days.length) return '';
@@ -54,7 +60,10 @@ function labelFor(rule) {
 }
 
 const ruleLine = (rule) => `${MARKER} ${rule}`;
-const matcher = new RegExp(`^\\s*${MARKER}\\s*(${RULES.join('|')}|days:[a-z,]+)\\s*$`, 'i');
+const matcher = new RegExp(
+  `^\\s*${MARKER}\\s*(${RULES.join('|')}|${STEP_ONCE}|days:[a-z,]+)\\s*$`,
+  'i'
+);
 
 /** The rule in these notes, or null. */
 function parseRule(notes) {
@@ -148,7 +157,7 @@ function nextDueFrom(last, rule, today) {
 }
 
 module.exports = {
-  MARKER, RULES, LABELS, DAY_CODES, DAY_NAMES,
+  MARKER, RULES, LABELS, DAY_CODES, DAY_NAMES, STEP_ONCE,
   parseRule, stripRule, withRule, nextDate, nextDueFrom,
   ruleDays, daysRule, isRule, labelFor,
 };

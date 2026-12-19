@@ -540,7 +540,32 @@ function stepRow(s, parent) {
   x.addEventListener('click', () => act(
     () => window.api.deleteTask(parent.listId, s.id), 'Could not delete that step.'
   ));
-  li.append(c, t, x);
+
+  li.append(c, t);
+
+  // Only a repeating task has a "next time" for a step to survive into, so the
+  // choice only appears there.
+  if (rec().parseRule(parent.notes)) {
+    const once = rec().parseRule(s.notes) === 'once';
+    const rep = document.createElement('button');
+    rep.type = 'button';
+    rep.className = `step-repeat${once ? '' : ' on'}`;
+    rep.dataset.once = String(once);
+    rep.textContent = once ? 'Just today' : 'Repeats';
+    rep.title = once
+      ? 'This step is only for today. Click to carry it to every occurrence.'
+      : 'This step comes back each time. Click to keep it for today only.';
+    rep.setAttribute('aria-pressed', String(!once));
+    rep.addEventListener('click', () => act(
+      () => window.api.updateTask(parent.listId, s.id, {
+        notes: rec().withRule(s.notes, once ? null : 'once'),
+      }),
+      'Could not change that step.'
+    ));
+    li.append(rep);
+  }
+
+  li.append(x);
   return li;
 }
 

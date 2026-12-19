@@ -13,6 +13,8 @@ const el = {
   title: $('view-title'), sub: $('view-sub'), sort: $('sort'),
   renameList: $('rename-list'), deleteList: $('delete-list'),
   toggleCompleted: $('toggle-completed'),
+  account: $('account'), accountMenu: $('account-menu'),
+  manageAccess: $('manage-access'), signOutBtn: $('sign-out'),
   addForm: $('add-form'), addInput: $('add-input'), addSelect: $('add-list-select'),
   tasks: $('tasks'), empty: $('empty'),
   detail: $('detail'), dCheck: $('d-check'), dTitle: $('d-title'), dStar: $('d-star'),
@@ -780,6 +782,53 @@ async function showApp() {
   if (saved) { state.sort = saved; el.sort.value = saved; }
   await reload(true);
   el.addInput.focus();
+}
+
+/* ------------------------------------------------------------ account -- */
+
+function closeAccountMenu() {
+  if (!el.accountMenu) return;
+  el.accountMenu.hidden = true;
+  el.account.setAttribute('aria-expanded', 'false');
+}
+
+function showSignin() {
+  el.app.hidden = true;
+  el.signin.hidden = false;
+  el.signinError.hidden = true;
+  if (el.signinHint) el.signinHint.hidden = true;
+  el.signinBtn.disabled = false;
+  el.signinBtn.textContent = 'Sign in with Google';
+}
+
+if (el.account) {
+  el.account.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const opening = el.accountMenu.hidden;
+    el.accountMenu.hidden = !opening;
+    el.account.setAttribute('aria-expanded', String(opening));
+  });
+  document.addEventListener('click', (e) => {
+    if (!el.accountMenu.hidden && !el.accountMenu.contains(e.target)) closeAccountMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAccountMenu();
+  });
+}
+
+if (el.manageAccess) {
+  el.manageAccess.addEventListener('click', () => {
+    closeAccountMenu();
+    window.api.openPermissions();
+  });
+}
+
+if (el.signOutBtn) {
+  el.signOutBtn.addEventListener('click', async () => {
+    closeAccountMenu();
+    await window.api.signOut();
+    showSignin();
+  });
 }
 
 (async function boot() {

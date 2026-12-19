@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('api', {
   signIn: () => invoke('auth:signIn'),
   chooseCredentials: () => invoke('auth:chooseCredentials'),
   signOut: () => invoke('auth:signOut'),
+  openPermissions: () => invoke('app:openPermissions'),
 
   // data
   snapshot: (force) => invoke('data:snapshot', force),

@@ -68,6 +68,7 @@ async function boot(initial) {
     signIn: record('signIn'),
     chooseCredentials: record('chooseCredentials'),
     signOut: record('signOut'),
+    openPermissions: record('openPermissions'),
     snapshot: async () => snap,
     createList: record('createList'),
     renameList: record('renameList'),
@@ -577,4 +578,27 @@ test('completed tasks cannot be dragged', async () => {
   const done = $$(win, '.task.done')[0];
   assert.ok(done, 'expected a completed row');
   assert.notEqual(done.draggable, true);
+});
+
+test('the account menu opens and closes', async () => {
+  const { win } = await boot();
+  const btn = $(win, '#account');
+  assert.ok(btn, 'expected an account button in the header');
+  assert.equal($(win, '#account-menu').hidden, true, 'menu starts closed');
+  btn.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+  assert.equal($(win, '#account-menu').hidden, false, 'menu opens on click');
+  assert.equal(btn.getAttribute('aria-expanded'), 'true');
+  win.document.body.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+  assert.equal($(win, '#account-menu').hidden, true, 'clicking away closes it');
+});
+
+test('signing out returns to the sign-in screen', async () => {
+  const { win, calls } = await boot();
+  $(win, '#account').dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+  $(win, '#sign-out').dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(calls.some((c) => c.name === 'signOut'), 'signOut should reach the bridge');
+  assert.equal($(win, '#signin').hidden, false, 'sign-in screen comes back');
+  assert.equal($(win, '#app').hidden, true, 'the task UI is hidden');
+  assert.equal($(win, '#signin-btn').textContent, 'Sign in with Google', 'button is reset');
 });

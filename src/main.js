@@ -237,6 +237,13 @@ function registerIpc() {
     }
   });
 
+  // A fixed URL, not one the renderer supplies: the renderer must never be
+  // able to ask the main process to open an arbitrary link.
+  ipcMain.handle('app:openPermissions', () => {
+    shell.openExternal('https://myaccount.google.com/permissions');
+    return { ok: true };
+  });
+
   ipcMain.handle('auth:signOut', () => {
     auth.signOut();
     stopPolling();

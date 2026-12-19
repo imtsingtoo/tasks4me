@@ -16,32 +16,6 @@ for what you're actually doing today, and a detail pane on the right.
 
 ![MIT](https://img.shields.io/badge/license-MIT-blue)
 
-## The mark
-
-An open **4** whose shoulder and crossbar are also a tick: one descent to a
-vertex, one long rise out of it. The stem is separate and lighter — it passes
-behind the tick with a knockout gap, so the strokes never meet, which is what
-lets the checkmark read on its own.
-
-Everything derives from the golden ratio:
-
-| | |
-|---|---|
-| mark height | `S / φ` |
-| mark width | `H / φ` |
-| crossbar | at `H / φ` |
-| stem | at `W / φ` |
-| tick stroke | `H / φ⁴` |
-| stem stroke | `tick / √φ` |
-| crossbar rise | `H / φ³·⁴` |
-| arm overshoot | `W / φ⁴` |
-| knockout gap | `H / φ⁶` |
-| tile corner | `S / φ³` |
-
-```bash
-python3 scripts/make-logo.py   # regenerates the icon and every logo size
-```
-
 ## Download
 
 Grab the latest `.dmg` from [**Releases**](../../releases) — `arm64` for Apple

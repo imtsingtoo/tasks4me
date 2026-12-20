@@ -8,15 +8,17 @@
  * lines of JS or CSS: the installed app is just a folder, so the files can be
  * copied in and the app restarted. Typically well under a second.
  *
- * Requires an unpacked install, which `npm run install:local` produces. Run
- * that once -- and again whenever dependencies or anything outside src/
- * changes, since this script only ever touches src/.
+ * This is what `npm start` runs. It builds and installs on its own when it
+ * needs to -- first run, a packed install it cannot write into, or a change
+ * to dependencies or build config -- and otherwise goes straight to watching.
+ * So there is one command to remember, and a build only happens when
+ * something outside src/ actually changed.
  *
- *   npm run install:local   # build once, put it in /Applications
- *   npm run dev             # then leave this running
+ *   npm start
  */
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
@@ -26,22 +28,53 @@ const RES = path.join(APP, 'Contents', 'Resources');
 const APP_DIR = path.join(RES, 'app');
 const DEST = path.join(APP_DIR, 'src');
 
-function die(msg) {
-  console.error(`\n${msg}\n`);
-  process.exit(1);
+const STAMP = path.join(APP_DIR, '.dev-stamp');
+
+/**
+ * What the installed app was built from, beyond src/.
+ *
+ * A change to any of this needs a real build; a change to src/ does not.
+ * Hashing it is what lets `npm start` decide for itself instead of making
+ * you remember which kind of change you just made.
+ */
+function buildFingerprint() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  return crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify({
+        main: pkg.main,
+        deps: pkg.dependencies,
+        devDeps: pkg.devDependencies,
+        build: pkg.build,
+      })
+    )
+    .digest('hex');
 }
 
-if (!fs.existsSync(APP)) {
-  die(`No app at ${APP}.\nRun:  npm run install:local`);
+function needsBuild() {
+  if (!fs.existsSync(APP)) return `no app at ${APP}`;
+  if (!fs.existsSync(APP_DIR)) {
+    return fs.existsSync(path.join(RES, 'app.asar'))
+      ? 'the installed app is packed into an asar archive, which cannot be written into'
+      : 'the installed app has no Resources/app folder';
+  }
+  let was = null;
+  try {
+    was = fs.readFileSync(STAMP, 'utf8').trim();
+  } catch {
+    return 'no build stamp, so this install predates the dev workflow';
+  }
+  if (was !== buildFingerprint()) return 'dependencies or build config changed';
+  return null;
 }
-if (!fs.existsSync(APP_DIR)) {
-  const packed = fs.existsSync(path.join(RES, 'app.asar'));
-  die(
-    packed
-      ? `${APP} is packed into an asar archive, which cannot be written into.\n` +
-        `Run:  npm run install:local   (it builds unpacked so this can work)`
-      : `${APP} has no Resources/app folder. Run:  npm run install:local`
-  );
+
+function install(why) {
+  console.log(`Building and installing: ${why}.`);
+  console.log('This happens only when something outside src/ changes.\n');
+  execFileSync('bash', [path.join(__dirname, 'install-local.sh')], { stdio: 'inherit' });
+  fs.writeFileSync(STAMP, `${buildFingerprint()}\n`);
+  console.log('');
 }
 
 const running = () => {
@@ -99,6 +132,13 @@ function schedule(file) {
 }
 
 const stamp = () => new Date().toLocaleTimeString('en-GB');
+
+const why = needsBuild();
+if (why) {
+  install(why);
+} else {
+  console.log('Installed app is current; skipping the build.\n');
+}
 
 console.log(`Watching src/ -> ${DEST}`);
 console.log('Save a file and the app reloads. Ctrl-C to stop.\n');

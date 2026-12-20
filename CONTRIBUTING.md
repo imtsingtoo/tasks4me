@@ -1,10 +1,26 @@
 # Contributing
 
-## Running from source
+## Running it
 
 ```bash
 npm install
 npm start
+```
+
+`npm start` keeps `/Applications/tasks4me.app` in step with your working
+copy. It builds and installs only when it has to -- the first run, an install
+it cannot write into, or a change to dependencies or build config -- and
+otherwise goes straight to watching `src/`. Save a file and the app reloads,
+usually in well under a second.
+
+The slow part of iterating was never Electron starting; it was
+electron-builder packing an asar archive and a disk image, neither of which a
+CSS edit needs. So the local install is built unpacked and the watcher copies
+files straight into it. Release builds are unaffected and still use asar.
+
+```bash
+npm run start:source    # plain `electron .`, no install, generic dock icon
+npm run install:local   # force the build and reinstall
 ```
 
 ## Signing in during development
@@ -81,28 +97,6 @@ leaving you with two general lists -- Google's default cannot be deleted.
 lists are matched by title and tasks already present are skipped, so re-running
 will not duplicate. It writes bottom-up because Google's API inserts each new
 task at the top.
-
-## Working on the installed app
-
-Rebuilding and reinstalling for every edit is the slow way round. The slow
-part is not Electron starting, it is electron-builder packing an asar archive
-and a disk image -- none of which a few lines of CSS need.
-
-```bash
-npm run install:local   # build once, replace /Applications/tasks4me.app
-npm run dev             # then leave this running
-```
-
-`install:local` builds **unpacked** (`-c.asar=false`) and installs to
-`/Applications`, ad-hoc signing it the way the release build does, since
-copying an app invalidates its signature and Apple Silicon will not run an
-unsigned binary. Release builds are unaffected and still use asar.
-
-`dev` then watches `src/` and copies changes straight into the installed app,
-restarting it. No build, typically well under a second.
-
-Run `install:local` again when dependencies, `package.json`, the icon or
-anything else outside `src/` changes -- `dev` only ever touches `src/`.
 
 ## Building
 

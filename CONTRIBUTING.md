@@ -82,6 +82,28 @@ lists are matched by title and tasks already present are skipped, so re-running
 will not duplicate. It writes bottom-up because Google's API inserts each new
 task at the top.
 
+## Working on the installed app
+
+Rebuilding and reinstalling for every edit is the slow way round. The slow
+part is not Electron starting, it is electron-builder packing an asar archive
+and a disk image -- none of which a few lines of CSS need.
+
+```bash
+npm run install:local   # build once, replace /Applications/tasks4me.app
+npm run dev             # then leave this running
+```
+
+`install:local` builds **unpacked** (`-c.asar=false`) and installs to
+`/Applications`, ad-hoc signing it the way the release build does, since
+copying an app invalidates its signature and Apple Silicon will not run an
+unsigned binary. Release builds are unaffected and still use asar.
+
+`dev` then watches `src/` and copies changes straight into the installed app,
+restarting it. No build, typically well under a second.
+
+Run `install:local` again when dependencies, `package.json`, the icon or
+anything else outside `src/` changes -- `dev` only ever touches `src/`.
+
 ## Building
 
 ```bash

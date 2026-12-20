@@ -9,6 +9,8 @@
     "start": "electron .",
     "test": "node --test test/*.test.js",
     "pack": "node scripts/write-credentials.js && electron-builder --mac --dir",
+    "install:local": "bash scripts/install-local.sh",
+    "dev": "node scripts/dev-sync.js",
     "dist": "node scripts/write-credentials.js && electron-builder --mac --publish never",
     "release": "bash scripts/release.sh"
   },

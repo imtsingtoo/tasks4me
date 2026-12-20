@@ -82,6 +82,8 @@ with a fake IPC bridge, so the UI is covered without launching Electron.
 
 ## Migrating from Microsoft To Do
 
+Double-click **Migrate to Google Tasks.command** in the project folder, or:
+
 ```bash
 cd migrate
 pip install google-auth-oauthlib requests

@@ -920,3 +920,138 @@ test('marking one step as just-today leaves the others repeating', async () => {
   assert.ok(!calls.some((c) => c.name === 'updateTask' && ['k2', 'k3'].includes(c.args[1])),
     'the other two are left alone');
 });
+
+/* ------------------------------------------------ push to the next day -- */
+
+const tomorrow = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return d.toLocaleDateString('en-CA');
+};
+const plusDays = (n) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d.toLocaleDateString('en-CA');
+};
+
+/** A list holding one task, in My Day, with whatever due date is given. */
+const oneTask = (extra = {}) =>
+  snapshot({
+    myDay: ['t1'],
+    lists: [
+      {
+        id: 'L1',
+        title: 'cook',
+        tasks: [{ id: 't1', title: 'make tempura', status: 'needsAction', position: '001', ...extra }],
+      },
+    ],
+  });
+
+const pushed = (calls) => calls.find((c) => c.name === 'updateTask')?.args[2]?.due;
+
+test('pushing a task due today moves it to tomorrow', async () => {
+  const { win, calls } = await boot(oneTask({ due: `${today()}T00:00:00.000Z` }));
+  $(win, '.task .push').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(pushed(calls), `${tomorrow()}T00:00:00.000Z`);
+});
+
+test('an undated task is pushed onto tomorrow too', async () => {
+  const { win, calls } = await boot(oneTask());
+  $(win, '.task .push').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(pushed(calls), `${tomorrow()}T00:00:00.000Z`);
+});
+
+test('an overdue task lands on tomorrow, not on another day in the past', async () => {
+  const { win, calls } = await boot(oneTask({ due: '2020-01-01T00:00:00.000Z' }));
+  $(win, '.task .push').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(pushed(calls), `${tomorrow()}T00:00:00.000Z`,
+    'counting from the overdue date would leave it overdue');
+});
+
+test('a task dated further out just slips by one day', async () => {
+  const { win, calls } = await boot(oneTask({ due: `${plusDays(10)}T00:00:00.000Z` }));
+  $(win, '.task .push').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(pushed(calls), `${plusDays(11)}T00:00:00.000Z`);
+});
+
+test("pushing today's work takes it out of My Day", async () => {
+  const { win, calls } = await boot(oneTask({ due: `${today()}T00:00:00.000Z` }));
+  $(win, '.task .push').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(calls.find((c) => c.name === 'setMyDay')?.args, ['t1', false],
+    'it comes back by itself tomorrow, when the rollover sees the new date');
+});
+
+test('pushing a task dated further out leaves its My Day mark alone', async () => {
+  const { win, calls } = await boot(oneTask({ due: `${plusDays(10)}T00:00:00.000Z` }));
+  $(win, '.task .push').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(calls.some((c) => c.name === 'setMyDay'), false,
+    'that task was never today’s work');
+});
+
+test('a push says where the task went, since the row leaves the view', async () => {
+  const { win } = await boot(oneTask({ due: `${today()}T00:00:00.000Z` }));
+  $(win, '.task .push').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal($(win, '#toast').hidden, false);
+  assert.match($(win, '#toast').textContent, /make tempura/);
+  assert.match($(win, '#toast').textContent, /tomorrow/);
+  assert.equal($(win, '#toast').className.includes('error'), false);
+});
+
+test('pushing one occurrence of a repeat leaves the series rule alone', async () => {
+  const { win, calls } = await boot(repeating({ seriesCount: 4 }));
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click'));
+  $$(win, '.task')[0].querySelector('.push').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+
+  const patch = calls.find((c) => c.name === 'updateTask')?.args;
+  assert.ok(patch, 'the occurrence itself is moved');
+  assert.equal(patch[1], 'r1');
+  assert.equal(patch[2].notes, undefined, 'the rule is untouched');
+  assert.equal(calls.some((c) => c.name === 'setSeriesRule'), false);
+  assert.equal(calls.some((c) => c.name === 'deleteSeries'), false);
+});
+
+test('completed tasks have nothing to push', async () => {
+  const { win } = await boot();
+  $$(win, '#lists .nav-item')[0].dispatchEvent(new win.Event('click')); // cook
+  $(win, '#toggle-completed').dispatchEvent(new win.Event('click'));
+  const done = $$(win, '.task.done')[0];
+  assert.ok(done, 'expected a completed row');
+  assert.equal(done.querySelector('.push'), null);
+});
+
+test('the detail pane names the day a push would land on', async () => {
+  const { win, calls } = await boot(oneTask({ due: `${today()}T00:00:00.000Z` }));
+  $(win, '.task').dispatchEvent(new win.Event('click'));
+  assert.equal($(win, '#d-push').hidden, false);
+  assert.equal($(win, '#d-push-label').textContent, 'Push to tomorrow');
+
+  $(win, '#d-push').dispatchEvent(new win.Event('click'));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(pushed(calls), `${tomorrow()}T00:00:00.000Z`);
+});
+
+test('a task due further out says which date a push would reach', async () => {
+  const { win } = await boot(oneTask({ due: `${plusDays(10)}T00:00:00.000Z` }));
+  $(win, '.task').dispatchEvent(new win.Event('click'));
+  assert.doesNotMatch($(win, '#d-push-label').textContent, /tomorrow/);
+  // pretty() adds the year once the date is outside this one
+  assert.match($(win, '#d-push-label').textContent, /^Push to \w+ \d+(, \d{4})?$/);
+});
+
+test('the push row hides on a completed task', async () => {
+  const { win } = await boot(
+    oneTask({ status: 'completed', due: `${today()}T00:00:00.000Z` })
+  );
+  $(win, '#toggle-completed').dispatchEvent(new win.Event('click'));
+  $(win, '.task').dispatchEvent(new win.Event('click'));
+  assert.equal($(win, '#detail').hidden, false);
+  assert.equal($(win, '#d-push').hidden, true);
+});

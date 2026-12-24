@@ -50,10 +50,11 @@ src/
   preload.js         contextBridge; the renderer gets no Node access
   google/auth.js     OAuth 2.0 loopback flow for a Desktop client, token refresh
   google/tasks.js    REST client: lists, tasks, move, clear, with retry/backoff
+  google/stars.js    stars My Day through the Tasks MCP server, which REST cannot do
   store.js           local JSON for state the API has no field for
   renderer/          the interface — vanilla JS, no framework
 migrate/             the one-off Microsoft To Do import
-test/                79 tests: API client, local store, and the UI under jsdom
+test/                118 tests: API client, local store, and the UI under jsdom
 ```
 
 **Security posture.** `contextIsolation` is on and `nodeIntegration` is off, so

@@ -23,6 +23,7 @@ const el = {
   dSteps: $('d-steps'), dStepsNote: $('d-steps-note'),
   dStepForm: $('d-step-form'), dStepInput: $('d-step-input'),
   dMyDay: $('d-myday'), dMyDayLabel: $('d-myday-label'), dDue: $('d-due'),
+  dPush: $('d-push'), dPushLabel: $('d-push-label'),
   dRepeat: $('d-repeat'), dDays: $('d-days'), dList: $('d-list'),
   dNotes: $('d-notes'), dMeta: $('d-meta'), dDelete: $('d-delete'),
   toast: $('toast'),
@@ -53,6 +54,11 @@ const addDays = (n) => {
   d.setDate(d.getDate() + n);
   return d.toLocaleDateString('en-CA');
 };
+/** The calendar day after `date`. YYYY-MM-DD in, YYYY-MM-DD out. */
+const dayAfter = (date) => {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d + 1).toLocaleDateString('en-CA');
+};
 const dueDate = (t) => (t.due ? String(t.due).slice(0, 10) : null);
 const isDone = (t) => t.status === 'completed';
 const inMyDay = (id) => state.snap.myDay.includes(id);
@@ -75,6 +81,21 @@ function dueLabel(date) {
   if (date < t) return { text: `Overdue · ${pretty(date)}`, cls: 'overdue' };
   return { text: pretty(date), cls: '' };
 }
+
+/**
+ * Where a push lands: one day later than the task is due now, and never in the
+ * past. An undated task counts from today, and so does an overdue one --
+ * pushing something three days late onto a date that is still behind you would
+ * move it without un-sticking it.
+ */
+function pushTarget(t) {
+  const due = dueDate(t);
+  const from = !due || due < todayStr() ? todayStr() : due;
+  return dayAfter(from);
+}
+
+/** How a push target reads in a label: “tomorrow”, or a date when it is further out. */
+const pushWord = (date) => (date === addDays(1) ? 'tomorrow' : pretty(date));
 
 let toastTimer;
 function toast(message, kind) {
@@ -443,6 +464,17 @@ function taskRow(t) {
 
   const right = document.createElement('div');
   right.className = 'task-right';
+  if (!isDone(t)) {
+    const push = document.createElement('button');
+    push.type = 'button';
+    push.className = 'icon-btn push';
+    push.textContent = '→';
+    const to = `Push to ${pushWord(pushTarget(t))}`;
+    push.title = to;
+    push.setAttribute('aria-label', to);
+    push.addEventListener('click', (e) => { e.stopPropagation(); pushToNextDay(t); });
+    right.append(push);
+  }
   const star = document.createElement('button');
   star.type = 'button';
   star.className = `icon-btn star${isImportant(t.id) ? ' on' : ''}`;
@@ -589,6 +621,9 @@ function renderDetail() {
   el.dMyDay.className = `row-btn${inMyDay(t.id) ? ' on' : ''}`;
   el.dMyDayLabel.textContent = inMyDay(t.id) ? 'In My Day' : 'Add to My Day';
   if (document.activeElement !== el.dDue) el.dDue.value = dueDate(t) || '';
+  // Nothing to defer on a task that is already done.
+  el.dPush.hidden = isDone(t);
+  el.dPushLabel.textContent = `Push to ${pushWord(pushTarget(t))}`;
   const rule = rec().parseRule(t.notes) || '';
   const custom = rec().ruleDays(rule);
   if (document.activeElement !== el.dRepeat) {
@@ -708,6 +743,45 @@ const toggleComplete = (t) =>
 
 const setImportant = (id, on) =>
   act(() => window.api.setImportant(id, on), 'Could not change importance.');
+
+/**
+ * Move a task on by a day.
+ *
+ * Pushing says "not today", so a task that was today's work leaves My Day as
+ * it goes -- and lands back there by itself tomorrow, when the rollover sees
+ * its new date. A task already dated further out was never today's work, so
+ * its My Day mark is left alone.
+ *
+ * One occurrence of a repeat moves on its own: the rule and every other
+ * occurrence stay where they are. The reconciler counts from the last
+ * occurrence, so the series simply continues from the day it was pushed to.
+ */
+async function pushToNextDay(t) {
+  if (!t || isDone(t)) return;
+  const to = pushTarget(t);
+  const due = dueDate(t);
+  const dropFromMyDay = (!due || due <= todayStr()) && inMyDay(t.id);
+
+  let moved = false;
+  await act(async () => {
+    await window.api.updateTask(t.listId, t.id, { due: `${to}T00:00:00.000Z` });
+    if (dropFromMyDay) await window.api.setMyDay(t.id, false);
+    moved = true;
+  }, 'Could not push that task.');
+
+  // The row usually leaves the view it was pushed from, so say where it went.
+  if (moved) toast(`“${t.title || 'Task'}” moved to ${pushWord(to)}`);
+}
+
+/** The menu's push acts on whatever is open in the detail pane. */
+function pushSelected() {
+  const t = state.selId ? findTask(state.selId) : null;
+  if (!t) {
+    toast('Open a task first, then push it to the next day.');
+    return;
+  }
+  pushToNextDay(t);
+}
 
 async function addTask(titleRaw) {
   const title = titleRaw.trim();
@@ -831,6 +905,8 @@ el.dStar.addEventListener('click', () => {
 el.dMyDay.addEventListener('click', () =>
   act(() => window.api.setMyDay(state.selId, !inMyDay(state.selId)), 'Could not update My Day.')
 );
+
+el.dPush.addEventListener('click', () => pushToNextDay(findTask(state.selId)));
 
 el.dStepForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -985,6 +1061,7 @@ window.api.onMenu(async (what) => {
   if (what === 'newTask') el.addInput.focus();
   else if (what === 'newList') el.addList.click();
   else if (what === 'toggleCompleted') el.toggleCompleted.click();
+  else if (what === 'pushTomorrow') pushSelected();
   else if (what === 'view:myday') setView({ kind: 'myday', listId: null });
   else if (what === 'view:all') setView({ kind: 'all', listId: null });
   else if (what === 'view:starred') setView({ kind: 'important', listId: null });

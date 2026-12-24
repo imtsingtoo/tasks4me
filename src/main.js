@@ -7,6 +7,7 @@ const {
 const fs = require('fs');
 const { Auth, describeClientProblem, BUNDLED } = require('./google/auth');
 const { TasksClient } = require('./google/tasks');
+const { StarClient, syncStars } = require('./google/stars');
 const { Store } = require('./store');
 const updater = require('./updater');
 const pkg = require('../package.json');
@@ -203,6 +204,48 @@ function notifyDueToday(snap) {
   }
 }
 
+let starRun = null;
+let starAgain = false;
+let starWarned = false;
+
+/**
+ * Bring Google's stars in line with My Day, in the background.
+ *
+ * One run at a time: a change that arrives mid-run asks for another pass, so
+ * two runs never race to star and unstar the same task. A failure is said once
+ * and then retried quietly on each refresh.
+ */
+function queueStarSync() {
+  if (!auth?.signedIn || !cache) return;
+  starAgain = true;
+  if (starRun) return;
+  starRun = (async () => {
+    while (starAgain && auth?.signedIn && cache) {
+      starAgain = false;
+      const api = new StarClient(() => auth.accessToken());
+      await syncStars(api, store, cache.lists.flatMap((l) => l.tasks));
+      starWarned = false;
+    }
+  })()
+    .catch((err) => {
+      console.error('Star sync:', err.message);
+      if (starWarned) return;
+      starWarned = true;
+      const off = /has not been used in project|is disabled/.test(err.message);
+      status(
+        off
+          ? 'My Day is not starring on your phone yet: turn on the Tasks MCP API in Google Cloud.'
+          : 'Could not star My Day in Google Tasks. Will keep trying.',
+        'error'
+      );
+    })
+    .finally(() => {
+      starRun = null;
+      // A change can land after the last pass but before this line.
+      if (starAgain) queueStarSync();
+    });
+}
+
 async function refresh({ push = true } = {}) {
   if (!auth?.signedIn) return null;
   try {
@@ -213,6 +256,7 @@ async function refresh({ push = true } = {}) {
     // from the store afterwards even when nothing moved.
     await rollOverAndFill(cache);
     cache.myDay = store.myDayIds();
+    queueStarSync();
     if (store.data.remindersOn !== false) notifyDueToday(cache);
     if (push) win?.webContents.send('data:snapshot', cache);
     return cache;
@@ -476,6 +520,7 @@ function registerIpc() {
   ipcMain.handle('myday:set', (_e, taskId, on) => {
     store.setMyDay(taskId, on);
     if (cache) cache.myDay = store.myDayIds();
+    queueStarSync();
     return { myDay: store.myDayIds() };
   });
 
@@ -571,6 +616,8 @@ function buildMenu() {
       submenu: [
         { label: 'New Task', accelerator: 'CmdOrCtrl+N', click: send('newTask') },
         { label: 'New List', accelerator: 'CmdOrCtrl+Shift+N', click: send('newList') },
+        { type: 'separator' },
+        { label: 'Push to Next Day', accelerator: 'CmdOrCtrl+]', click: send('pushTomorrow') },
         { type: 'separator' },
         { label: 'Refresh', accelerator: 'CmdOrCtrl+R', click: () => refresh() },
       ],

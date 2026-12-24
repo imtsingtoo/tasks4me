@@ -37,7 +37,8 @@ browser; approve it there and the window comes back on its own.
 | | |
 |---|---|
 | **My Day** | A daily working set that clears each morning |
-| **Important** | Star tasks into their own view |
+| **My Day on your phone** | Anything in My Day is starred in Google Tasks, so the Starred tab is today's list |
+| **Important** | Mark tasks into their own view, on this Mac |
 | **Planned** | Everything with a due date, grouped Overdue / Today / Tomorrow / This week / Later |
 | **All Tasks** | One flat view across every list |
 | **Lists** | Create, rename, delete, with live open-task counts |
@@ -46,6 +47,7 @@ browser; approve it there and the window comes back on its own.
 | **Series edits** | Change the schedule and every occurrence follows; delete one and the whole series goes |
 | **Repeat** | Daily, weekdays, weekly, monthly, yearly, or your own pick of weekdays — regenerated automatically |
 | **Due dates** | Set, clear, and see overdue in red |
+| **Push to the next day** | Move a task on by a day — the arrow on any row, or ⌘] — and it steps out of today |
 | **Notes** | Free text, synced |
 | **Search** | ⌘F across titles and notes |
 | **Sort** | My order, due date, alphabetical, importance, recently added |
@@ -57,19 +59,30 @@ browser; approve it there and the window comes back on its own.
 | **Reminders** | A macOS notification for anything due today |
 | **Completed** | Hidden by default, ⌘⇧C to reveal |
 
-Keyboard: ⌘N task, ⌘⇧N list, ⌘1–4 views, ⌘F find, ⌘⇧C completed, ⌘R refresh,
-Esc to close. Light and dark, following the system.
+Keyboard: ⌘N task, ⌘⇧N list, ⌘1–4 views, ⌘F find, ⌘⇧C completed, ⌘] push to
+the next day, ⌘R refresh, Esc to close. Light and dark, following the system.
 
 ## Limitations
 
 The Google Tasks API is narrower than Microsoft To Do. Some things are
 approximated, some are impossible, and none of it is faked silently.
 
-**My Day, Important and list order live on this Mac.** The API has no starred
-field, no concept of a daily list, and no position on a tasklist, so all three
-are stored locally rather than invented into Google. Your *tasks* sync everywhere; which ones you starred or pulled into
-today will not follow you to your phone. Titles, notes, due dates, steps and
-completion all sync properly — those are real API fields.
+**My Day, Important and list order live on this Mac.** The API has no concept
+of a daily list and no position on a tasklist, so these are stored locally.
+Titles, notes, due dates, steps and completion all sync properly — those are
+real API fields.
+
+**Google's star means My Day.** Whatever is in My Day is starred in Google
+Tasks, and unstarred when it leaves, is completed, or the day ends, so the
+phone app's Starred tab shows today. It goes one way: starring something on
+your phone does not add it to My Day, and a star you set there yourself is
+never removed. This app's own Important mark is separate and stays on this Mac.
+Stars only change while the app is running, so yesterday's clear when it next
+opens. The REST API has no starred field, so this uses Google's Tasks MCP
+server, which must be
+[enabled](https://console.cloud.google.com/flows/enableapi?apiid=tasksmcp.googleapis.com)
+in the Google Cloud project your credentials come from. Google also asks for
+**Use this client for an AI-powered agent** to be selected on the OAuth client.
 
 **Repeat is this app's own.** The API has no recurrence field: Google's own apps
 can set a repeat, but third-party clients can neither read nor write it. The

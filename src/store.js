@@ -11,7 +11,7 @@ class Store {
   constructor(file) {
     this.file = file;
     this.data = {
-      myDay: {}, autoMyDay: {}, important: {},
+      myDay: {}, autoMyDay: {}, important: {}, starred: {},
       myDayOrder: [], listOrder: [], lastList: null, sortBy: 'manual',
     };
     this.load();
@@ -109,7 +109,7 @@ class Store {
     this.save();
   }
 
-  /** "Important" (the star). Local only: the Tasks API exposes no starred field. */
+  /** "Important" (the star). Local only: Google's own star mirrors My Day. */
   importantIds() {
     return Object.keys(this.data.important).filter((id) => this.data.important[id]);
   }

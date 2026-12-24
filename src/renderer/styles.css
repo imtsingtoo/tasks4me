@@ -230,6 +230,7 @@ button { cursor: pointer; border: 0; background: none; }
 .chip.overdue { color: var(--danger); }
 .chip.today { color: var(--accent); }
 .task-right { display: flex; align-items: center; gap: 2px; }
+.task-right .push { font-size: 14px; }
 .star { color: var(--text-faint); font-size: 13px; }
 .star.on { color: var(--star); }
 
